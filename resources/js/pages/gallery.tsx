@@ -135,12 +135,7 @@ function GalleryView() {
         );
     }
 
-    const count =
-        gallery.total === 0
-            ? 'The first photos are on their way'
-            : gallery.total === 1
-              ? '1 photo and counting'
-              : `${gallery.total.toLocaleString()} photos and counting`;
+    const count = gallery.total === 0 ? null : gallery.total === 1 ? '1 photo and counting' : `${gallery.total.toLocaleString()} photos and counting`;
 
     return (
         <RoyalBackground className="pb-16">
@@ -153,7 +148,7 @@ function GalleryView() {
                 <h1 className="font-display text-mist text-[clamp(2.4rem,8vw,4rem)] leading-tight italic">{photobooth.couple.short}</h1>
                 {date && <p className="text-gold-light text-sm font-medium tracking-[0.14em]">{date}</p>}
                 <GoldOrnament width="w-12" className="my-1" />
-                <p className="text-mist/80" aria-live="polite">
+                <p className="text-mist/80 min-h-6" aria-live="polite">
                     {count}
                 </p>
                 {modules.quiz && quizCount > 0 && (
@@ -362,7 +357,7 @@ function LoadingGrid() {
             {[0, 1, 2].map((column) => (
                 <div key={column} className={cn('flex flex-1 flex-col gap-3 sm:gap-4', column === 2 && 'hidden sm:flex')}>
                     {heights.slice(column, column + 4).map((height, index) => (
-                        <div key={index} className="bg-navy-2/70 animate-pulse rounded-[3px]" style={{ height }} />
+                        <div key={index} className="bg-navy-2/70 je-shimmer relative rounded-[3px]" style={{ height }} />
                     ))}
                 </div>
             ))}

@@ -21,9 +21,11 @@ export interface CaptureData {
     urls: { media: string; poster: string | null; thumb: string; preview: string; page: string; download: string };
 }
 
+const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+
 /** The friendly file name the server also uses, e.g. "Edwin-Jochel-Wedding-0041.jpg". */
 export function downloadName(capture: CaptureData, prefix: string): string {
-    const extension = capture.urls.media.split('.').pop() ?? 'jpg';
+    const extension = EXTENSIONS[capture.mime] ?? 'jpg';
 
     return `${prefix}-${String(capture.id).padStart(4, '0')}.${extension}`;
 }

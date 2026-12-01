@@ -8,6 +8,7 @@ import { IconButton } from '@/components/chapel/icon-button';
 import { unlockAudio } from '@/lib/audio';
 import { BOOMERANG_FRAME, boomerangAspect, BURST_MS, captureBurst, type BoomerangFrame } from '@/lib/boomerang';
 import { layoutGuide, type Rect, type Size } from '@/lib/capture-geometry';
+import { tick } from '@/lib/haptics';
 import type { Layout } from '@/lib/layouts';
 import { lookFor } from '@/lib/looks';
 import { nextPrompts } from '@/lib/poses';
@@ -167,6 +168,7 @@ export function CaptureScreen({
             playShutter();
         }
 
+        tick();
         setRecording(true);
         setBurstProgress(0);
 
@@ -219,6 +221,7 @@ export function CaptureScreen({
             setFrontFlash(false);
         }
 
+        tick();
         setShutterFlash((value) => value + 1);
 
         if (photobooth.sounds_enabled) {

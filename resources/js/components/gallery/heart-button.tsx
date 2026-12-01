@@ -27,7 +27,7 @@ export function HeartButton({ uuid, count, variant = 'tile' }: HeartButtonProps)
             }}
             className={cn(
                 'inline-flex items-center justify-center gap-1.5 rounded-full',
-                variant === 'tile' ? 'frosted min-h-9 min-w-9 px-2.5 text-xs' : 'border-gold-light/40 min-h-12 border px-5 text-base',
+                variant === 'tile' ? 'bg-navy/60 min-h-9 min-w-9 px-2.5 text-xs' : 'border-gold-light/40 min-h-12 border px-5 text-base',
                 hearted ? 'text-[#f3a6b4]' : 'text-mist/85',
             )}
         >

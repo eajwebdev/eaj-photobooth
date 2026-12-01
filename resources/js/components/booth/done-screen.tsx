@@ -1,6 +1,7 @@
 import { AlbumQr } from '@/components/chapel/album-qr';
 import { GhostButton, GoldButton } from '@/components/chapel/gold-button';
 import { GoldOrnament } from '@/components/chapel/gold-ornament';
+import { UploadRing } from '@/components/chapel/upload-ring';
 import { useIdle } from '@/hooks/use-idle';
 import { useObjectUrls } from '@/hooks/use-object-urls';
 import { useUploadQueue } from '@/hooks/use-upload-queue';
@@ -13,6 +14,9 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
 export const DONE_IDLE_MS = 90_000;
+
+/** How full the ring is once everything is sent; the rest is the gallery confirming it. */
+const SENT_SHARE = 0.8;
 
 interface DoneScreenProps {
     /** The finished collage, or the boomerang clip (played on a silent loop). */
@@ -61,13 +65,23 @@ export function DoneScreen({ preview, captureId, guestName, album, onMore, onDon
 
     const item = queue.items.find((candidate) => candidate.id === captureId);
     const progress = queue.progress[captureId];
-    const status = !item
-        ? { tone: 'done', text: 'It is in the gallery now.' }
-        : item.state === 'failed'
-          ? { tone: 'failed', text: `This one could not be uploaded: ${item.error ?? 'please tell the staff.'}` }
-          : item.state === 'uploading'
-            ? { tone: 'busy', text: progress !== undefined ? `Sending to the gallery… ${Math.round(progress * 100)}%` : 'Sending to the gallery…' }
-            : { tone: 'waiting', text: 'Saved on this booth. It goes to the gallery as soon as the Wi-Fi is back.' };
+    // Its raw shots may still be on their way; the photo itself is in the gallery.
+    const status =
+        !item || (item.kind === 'capture' && item.saved)
+            ? { tone: 'done', text: 'It is in the gallery now.' }
+            : item.state === 'failed'
+              ? { tone: 'failed', text: `This one could not be uploaded: ${item.error ?? 'please tell the staff.'}` }
+              : item.state === 'uploading'
+                ? {
+                      tone: 'busy',
+                      text:
+                          progress === undefined
+                              ? 'Sending to the gallery… Please keep this page open.'
+                              : progress < 1
+                                ? `Sending to the gallery… ${Math.round(progress * 100)}%. Please keep this page open.`
+                                : 'Adding it to the gallery… Please keep this page open.',
+                  }
+                : { tone: 'waiting', text: 'Saved on this booth. It goes to the gallery as soon as the Wi-Fi is back.' };
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto pt-2 pb-8 text-center landscape:flex-row landscape:justify-center landscape:gap-12 landscape:overflow-hidden landscape:pb-4">
@@ -101,8 +115,11 @@ export function DoneScreen({ preview, captureId, guestName, album, onMore, onDon
 
             <div className="flex max-w-md flex-col items-center gap-4">
                 <div className="flex flex-col items-center gap-2">
+                    {(status.tone === 'busy' || status.tone === 'done') && (
+                        <UploadRing progress={(progress ?? 0) * SENT_SHARE} done={status.tone === 'done'} />
+                    )}
                     <h1 className="font-display text-gold-light relative overflow-hidden px-2 text-[clamp(1.9rem,5.5vw,2.8rem)] leading-tight italic">
-                        {status.tone === 'waiting' ? 'Saved safely' : 'Saved to the gallery'}
+                        {status.tone === 'done' ? 'Saved to the gallery' : status.tone === 'busy' ? 'Saved!' : 'Saved on this device'}
                         {!reduceMotion && (
                             <motion.span
                                 aria-hidden="true"

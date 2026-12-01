@@ -135,6 +135,15 @@ return [
     */
     'storage' => env('PHOTOBOOTH_STORAGE', 'local'),
 
+    /*
+    | With Drive storage, phones send photos straight to Google Drive instead of
+    | through this server. When Drive fails they fall back to this server, until
+    | about this many megabytes are waiting here to be moved.
+    */
+    'direct_upload' => (bool) env('PHOTOBOOTH_DIRECT_UPLOAD', false),
+
+    'fallback_max_mb' => (int) env('PHOTOBOOTH_FALLBACK_MAX_MB', 500),
+
     'media' => [
         'thumb_width' => 520,
         'thumb_max_bytes' => 60 * 1024,

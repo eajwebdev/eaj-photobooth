@@ -25,6 +25,9 @@ class GoogleDriveBackup
 
     private const FOLDER_MIME = 'application/vnd.google-apps.folder';
 
+    /** Google accepts multipart uploads up to 5 MB; larger files are sent as resumable uploads. */
+    private const MULTIPART_MAX_BYTES = 5 * 1024 * 1024;
+
     /**
      * The .env name behind each services.google_drive key.
      */
@@ -55,6 +58,14 @@ class GoogleDriveBackup
     public function storesPhotos(): bool
     {
         return config('photobooth.storage') === 'drive' && $this->configured();
+    }
+
+    /**
+     * True when phones send photos straight to Drive.
+     */
+    public function acceptsDirectUploads(): bool
+    {
+        return (bool) config('photobooth.direct_upload') && $this->storesPhotos();
     }
 
     /**
@@ -308,7 +319,35 @@ class GoogleDriveBackup
             ],
         ];
 
-        return $this->multipartUpload($metadata, $mime, (string) $disk->get($path));
+        $bytes = (string) $disk->get($path);
+
+        return strlen($bytes) > self::MULTIPART_MAX_BYTES
+            ? $this->resumableUpload($metadata, $mime, $bytes)
+            : $this->multipartUpload($metadata, $mime, $bytes);
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function resumableUpload(array $metadata, string $mime, string $bytes): string
+    {
+        $session = $this->request()
+            ->withHeaders(['X-Upload-Content-Type' => $mime, 'X-Upload-Content-Length' => (string) strlen($bytes)])
+            ->post(self::DRIVE_UPLOAD_API.'/files?uploadType=resumable&supportsAllDrives=true&fields=id', $metadata)
+            ->throw()
+            ->header('Location');
+
+        if ($session === '') {
+            throw new RuntimeException('Google Drive did not return an upload link.');
+        }
+
+        $fileId = $this->request()->withBody($bytes, $mime)->put($session)->throw()->json('id');
+
+        if (! is_string($fileId) || $fileId === '') {
+            throw new RuntimeException('Google Drive did not return an ID for an uploaded file.');
+        }
+
+        return $fileId;
     }
 
     /**
@@ -364,7 +403,7 @@ class GoogleDriveBackup
             ->retry(3, 500, throw: false);
     }
 
-    private function accessToken(): string
+    public function accessToken(): string
     {
         $clientId = (string) $this->configurationValue('client_id');
 

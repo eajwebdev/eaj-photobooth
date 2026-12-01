@@ -1,8 +1,11 @@
 import { GhostButton, GoldButton } from '@/components/chapel/gold-button';
 import { IconButton } from '@/components/chapel/icon-button';
+import { CaptureVideo } from '@/components/gallery/capture-video';
+import { tileRatio } from '@/components/gallery/gallery-tile';
 import { HeartButton } from '@/components/gallery/heart-button';
 import { ZoomableImage } from '@/components/gallery/zoomable-image';
 import { downloadName, type CaptureData } from '@/lib/captures';
+import { tileOrigin } from '@/lib/tile-origin';
 import type { SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Download, Images, Share, X } from 'lucide-react';
@@ -30,6 +33,7 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
     const { photobooth } = usePage<SharedData>().props;
     const reduceMotion = useReducedMotion();
     const capture = items[index];
+    const [origin] = useState(tileOrigin);
     const [canShareFiles, setCanShareFiles] = useState(false);
     const [shareState, setShareState] = useState<'idle' | 'busy' | 'error'>('idle');
     const closeRef = useRef<HTMLButtonElement>(null);
@@ -135,7 +139,13 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
                 </IconButton>
             </div>
 
-            <div className="relative min-h-0 flex-1 px-2 py-3 sm:px-16">
+            {/* Grows out of the tapped tile. */}
+            <motion.div
+                className="relative min-h-0 flex-1 px-2 py-3 sm:px-16"
+                initial={reduceMotion || !origin ? false : origin}
+                animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            >
                 <AnimatePresence initial={false} mode="popLayout">
                     <motion.div
                         key={capture.uuid}
@@ -147,19 +157,14 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
                     >
                         {isVideo ? (
                             <SwipeArea onSwipe={go}>
-                                <video
-                                    src={capture.urls.media}
-                                    poster={capture.urls.poster ?? undefined}
-                                    autoPlay
-                                    loop
-                                    muted
-                                    playsInline
-                                    className="max-h-full max-w-full"
-                                />
+                                <CaptureVideo capture={capture} autoPlay loop className="max-h-full max-w-full" />
                             </SwipeArea>
                         ) : (
                             <ZoomableImage
                                 src={capture.urls.preview}
+                                placeholder={capture.urls.thumb}
+                                aspect={1 / tileRatio(capture)}
+                                lastResort={capture.type === 'collage' ? `${capture.urls.download}?view=1` : undefined}
                                 alt={capture.guest_name ? `Photo from ${capture.guest_name}` : 'Wedding photo'}
                                 onSwipe={go}
                             />
@@ -185,7 +190,7 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
                 >
                     <ChevronRight />
                 </IconButton>
-            </div>
+            </motion.div>
 
             <div className="pb-safe px-safe flex flex-col items-center gap-3 pt-1 text-center">
                 {(capture.guest_name || capture.message) && (

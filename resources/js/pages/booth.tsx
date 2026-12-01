@@ -18,6 +18,7 @@ import { closeAlbum, ensureAlbum } from '@/lib/album-session';
 import { BOOMERANG_FRAMES, type BoomerangClip, type BoomerangFrame, type BoomerangFrameId } from '@/lib/boomerang';
 import { brandFrom } from '@/lib/brand';
 import { composeCollage } from '@/lib/compose';
+import { prepareDirectUpload } from '@/lib/direct-upload';
 import type { Layout } from '@/lib/layouts';
 import { LOOK_SLUGS, lookFor } from '@/lib/looks';
 import { fetchChallenges, type Challenge } from '@/lib/party';
@@ -37,6 +38,7 @@ type Step = PickerStep | 'camera' | 'review' | 'done';
 const NO_DETAILS: GuestDetails = { guestName: '', wish: '', signature: null, groupTag: null, tableNo: '', stickers: [] };
 
 const IDLE_RETURN_MS = 90_000;
+const PREPARE_DELAY_MS = 800;
 
 const TITLES: Record<PickerStep | 'review' | 'boomerang' | 'upload', string> = {
     mode: 'What would you like to make?',
@@ -185,39 +187,60 @@ function BoothFlow({ layouts }: BoothProps) {
         }
     }, []);
 
+    const collageItemFor = useCallback(
+        (collage: Blob, guest: GuestDetails) => {
+            const current = session.current;
+
+            return !layout || !current
+                ? null
+                : collageItem({
+                      clientUuid: current.id,
+                      albumClientUuid: album?.clientUuid ?? null,
+                      layoutSlug: layout.slug,
+                      look,
+                      collage,
+                      shots: shots.filter((shot): shot is Blob => shot !== null),
+                      signature: guest.signature,
+                      guestName: guest.guestName,
+                      wish: guest.wish,
+                      camera: current.camera,
+                      station: getStation(),
+                      groupTag: guest.groupTag,
+                      tableNo: guest.tableNo,
+                      challengeId: current.challenge?.id ?? null,
+                  });
+        },
+        [album, layout, look, shots],
+    );
+
     /** Saves to this device's upload queue first; the queue sends it when it can. */
     const queueCollage = useCallback(
         async (collage: Blob, guest: GuestDetails) => {
-            const current = session.current;
+            const item = collageItemFor(collage, guest);
 
-            if (!layout || !current) {
+            if (!item) {
                 return null;
             }
 
-            await enqueue(
-                collageItem({
-                    clientUuid: current.id,
-                    albumClientUuid: album?.clientUuid ?? null,
-                    layoutSlug: layout.slug,
-                    look,
-                    collage,
-                    shots: shots.filter((shot): shot is Blob => shot !== null),
-                    signature: guest.signature,
-                    guestName: guest.guestName,
-                    wish: guest.wish,
-                    camera: current.camera,
-                    station: getStation(),
-                    groupTag: guest.groupTag,
-                    tableNo: guest.tableNo,
-                    challengeId: current.challenge?.id ?? null,
-                }),
-            );
+            await enqueue(item);
             await clearSession();
             session.current = null;
 
-            return current.id;
+            return item.id;
         },
-        [album, layout, look, shots],
+        [collageItemFor],
+    );
+
+    /** Gets the upload ready while the guest is still looking; nothing is sent until they save. */
+    const prepareCollage = useCallback(
+        (collage: Blob) => {
+            const item = collageItemFor(collage, details);
+
+            if (item) {
+                prepareDirectUpload(item.id, item.type, item.files, item.station);
+            }
+        },
+        [collageItemFor, details],
     );
 
     const saveCollage = async (collage: Blob) => {
@@ -273,37 +296,63 @@ function BoothFlow({ layouts }: BoothProps) {
         }
     }, []);
 
-    const queueBoomerang = useCallback(
-        async (finished: BoomerangClip, guest: GuestDetails) => {
+    const boomerangItemFor = useCallback(
+        (finished: BoomerangClip, guest: GuestDetails) => {
             const current = session.current;
 
-            if (!current) {
-                return null;
-            }
-
-            await enqueue(
-                boomerangItem({
-                    clientUuid: current.id,
-                    albumClientUuid: album?.clientUuid ?? null,
-                    look,
-                    clip: finished,
-                    signature: guest.signature,
-                    guestName: guest.guestName,
-                    wish: guest.wish,
-                    camera: current.camera,
-                    station: getStation(),
-                    groupTag: guest.groupTag,
-                    tableNo: guest.tableNo,
-                    challengeId: current.challenge?.id ?? null,
-                }),
-            );
-            await clearSession();
-            session.current = null;
-
-            return current.id;
+            return !current
+                ? null
+                : boomerangItem({
+                      clientUuid: current.id,
+                      albumClientUuid: album?.clientUuid ?? null,
+                      look,
+                      clip: finished,
+                      signature: guest.signature,
+                      guestName: guest.guestName,
+                      wish: guest.wish,
+                      camera: current.camera,
+                      station: getStation(),
+                      groupTag: guest.groupTag,
+                      tableNo: guest.tableNo,
+                      challengeId: current.challenge?.id ?? null,
+                  });
         },
         [album, look],
     );
+
+    const queueBoomerang = useCallback(
+        async (finished: BoomerangClip, guest: GuestDetails) => {
+            const item = boomerangItemFor(finished, guest);
+
+            if (!item) {
+                return null;
+            }
+
+            await enqueue(item);
+            await clearSession();
+            session.current = null;
+
+            return item.id;
+        },
+        [boomerangItemFor],
+    );
+
+    // The same head start for a boomerang, once its clip is made.
+    useEffect(() => {
+        if (step !== 'review' || mode !== 'boomerang' || !clip) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => {
+            const item = boomerangItemFor(clip, details);
+
+            if (item) {
+                prepareDirectUpload(item.id, item.type, item.files, item.station);
+            }
+        }, PREPARE_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [boomerangItemFor, clip, details, mode, step]);
 
     const saveBoomerang = async (finished: BoomerangClip) => {
         setSaving(true);
@@ -649,6 +698,7 @@ function BoothFlow({ layouts }: BoothProps) {
                                             setStep('camera');
                                         }}
                                         onStartOver={startOver}
+                                        onReady={prepareCollage}
                                         onSave={saveCollage}
                                         saving={saving}
                                         saveError={saveError}

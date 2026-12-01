@@ -57,7 +57,7 @@ class StatsController extends Controller
                 ],
                 'albums' => Album::query()->count(),
                 'downloads' => (int) Capture::query()->sum('downloads'),
-                'pending_derivatives' => Capture::query()->whereNull('thumb_path')->count(),
+                'pending_derivatives' => Capture::query()->whereNull('thumb_path')->whereNull('stored_in_drive_at')->count(),
                 'drive_backup' => [
                     'enabled' => $drive->enabled(),
                     'configured' => $drive->configured(),

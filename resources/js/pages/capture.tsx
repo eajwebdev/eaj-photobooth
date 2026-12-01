@@ -1,6 +1,8 @@
 import { GhostButton, GoldButton } from '@/components/chapel/gold-button';
 import { GuestHeader } from '@/components/chapel/guest-header';
 import { RoyalBackground } from '@/components/chapel/royal-background';
+import { CaptureImage } from '@/components/gallery/capture-image';
+import { CaptureVideo } from '@/components/gallery/capture-video';
 import { downloadName, type CaptureData } from '@/lib/captures';
 import { isIos } from '@/lib/my-albums';
 import type { SharedData } from '@/types';
@@ -46,18 +48,11 @@ export default function CapturePage({ capture }: { capture: CaptureData }) {
                 <figure className="flex w-full flex-col items-center gap-4">
                     <div className="w-full shadow-[0_18px_40px_rgb(0_0_0/0.45)]" style={{ backgroundColor: capture.dominant_color ?? undefined }}>
                         {isVideo ? (
-                            <video
-                                src={capture.urls.media}
-                                poster={capture.urls.poster ?? undefined}
-                                autoPlay
-                                loop
-                                muted
-                                playsInline
-                                className="block h-auto w-full"
-                            />
+                            <CaptureVideo capture={capture} autoPlay loop className="block h-auto w-full" />
                         ) : (
-                            <img
+                            <CaptureImage
                                 src={capture.urls.preview}
+                                lastResort={capture.type === 'collage' ? `${capture.urls.download}?view=1` : undefined}
                                 alt={capture.guest_name ? `Photo from ${capture.guest_name}` : 'Wedding photo'}
                                 className="block h-auto w-full"
                             />

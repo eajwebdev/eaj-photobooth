@@ -8,6 +8,7 @@ use App\Models\Mosaic;
 use GdImage;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -163,7 +164,7 @@ class BuildMosaic implements ShouldBeUnique, ShouldQueue
         $captures = Capture::query()
             ->visible()
             ->where('type', CaptureType::Collage)
-            ->whereNotNull('thumb_path')
+            ->where(fn (Builder $ready) => $ready->whereNotNull('thumb_path')->orWhereNotNull('stored_in_drive_at'))
             ->latest('id')
             ->limit($max)
             ->get(['id', 'media_path', 'poster_path', 'thumb_path', 'mime', 'drive_files', 'stored_in_drive_at']);

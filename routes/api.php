@@ -15,6 +15,9 @@ use App\Http\Controllers\Api\AlbumZipController;
 use App\Http\Controllers\Api\CaptureController;
 use App\Http\Controllers\Api\CaptureDownloadController;
 use App\Http\Controllers\Api\ChallengeController;
+use App\Http\Controllers\Api\DirectCaptureController;
+use App\Http\Controllers\Api\DirectShotsController;
+use App\Http\Controllers\Api\DirectUploadController;
 use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\GalleryController;
 use App\Http\Controllers\Api\HeartController;
@@ -57,6 +60,9 @@ Route::middleware('throttle:downloads')->group(function () {
 Route::middleware('throttle:uploads')->group(function () {
     Route::post('albums', [AlbumController::class, 'store'])->name('api.albums.store');
     Route::post('captures', [CaptureController::class, 'store'])->name('api.captures.store');
+    Route::post('direct-uploads', [DirectUploadController::class, 'store'])->name('api.direct-uploads.store');
+    Route::post('direct-captures', [DirectCaptureController::class, 'store'])->name('api.direct-captures.store');
+    Route::post('direct-captures/shots', [DirectShotsController::class, 'store'])->name('api.direct-captures.shots.store');
     Route::post('stations/heartbeat', StationHeartbeatController::class)->name('api.stations.heartbeat');
 });
 

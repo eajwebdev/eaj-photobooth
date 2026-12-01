@@ -140,7 +140,12 @@ export function useGallery(filter: GalleryFilter, query: string, scope: GalleryS
             return;
         }
 
-        const timer = window.setInterval(() => {
+        const check = () => {
+            // Nobody is looking: save the phone's battery and the server's work.
+            if (document.hidden) {
+                return;
+            }
+
             const id = request.current;
 
             fetchGallery({ type: typeFor(filter), q: query, after: newest.current, ...extra })
@@ -155,18 +160,31 @@ export function useGallery(filter: GalleryFilter, query: string, scope: GalleryS
                         return;
                     }
 
-                    newest.current = page.data[0].id;
+                    // A check when the page comes back can overlap the timed one.
+                    const fresh = page.data.filter((item) => item.id > newest.current);
+
+                    if (fresh.length === 0) {
+                        return;
+                    }
+
+                    newest.current = fresh[0].id;
 
                     if (window.scrollY < AT_TOP_PX) {
-                        setItems((current) => [...page.data, ...current]);
+                        setItems((current) => [...fresh, ...current]);
                     } else {
-                        setPending((current) => [...page.data, ...current]);
+                        setPending((current) => [...fresh, ...current]);
                     }
                 })
                 .catch(() => undefined);
-        }, POLL_MS);
+        };
 
-        return () => window.clearInterval(timer);
+        const timer = window.setInterval(check, POLL_MS);
+        document.addEventListener('visibilitychange', check);
+
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', check);
+        };
     }, [challenge, extra, filter, query, status]);
 
     const showPending = useCallback(() => {

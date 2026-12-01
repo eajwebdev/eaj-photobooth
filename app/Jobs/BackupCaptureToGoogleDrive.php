@@ -6,7 +6,6 @@ use App\Models\Capture;
 use App\Services\GoogleDriveBackup;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -42,7 +41,14 @@ class BackupCaptureToGoogleDrive implements ShouldQueue
         $capture = $this->capture->fresh(['shots']);
         $moveToDrive = $drive->storesPhotos();
 
-        if ($capture === null || $capture->isStoredInDrive()) {
+        if ($capture === null) {
+            return;
+        }
+
+        // An earlier attempt moved it; finish the cleanup it may not have reached.
+        if ($capture->isStoredInDrive()) {
+            $capture->deleteServerCopies();
+
             return;
         }
 
@@ -73,10 +79,6 @@ class BackupCaptureToGoogleDrive implements ShouldQueue
                 'drive_backup_error' => null,
                 'stored_in_drive_at' => $moveToDrive ? now() : null,
             ]);
-
-            if ($moveToDrive) {
-                Storage::disk('public')->delete($capture->storedPaths());
-            }
         } catch (Throwable $exception) {
             $capture->update([
                 'drive_backup_status' => Capture::DRIVE_BACKUP_PENDING,
@@ -85,6 +87,9 @@ class BackupCaptureToGoogleDrive implements ShouldQueue
 
             throw $exception;
         }
+
+        // Reloaded, because the thumbnail may have been written during the upload.
+        $capture->fresh(['shots'])?->deleteServerCopies();
     }
 
     public function failed(?Throwable $exception): void

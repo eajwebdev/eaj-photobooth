@@ -54,5 +54,8 @@ class GenerateCaptureDerivatives implements ShouldQueue
             'preview_path' => $previewPath,
             'dominant_color' => $images->dominantColor($bytes),
         ])->save();
+
+        // Moved to Drive while this ran: Google resizes the photo, so these are not needed.
+        $this->capture->fresh(['shots'])?->deleteServerCopies();
     }
 }

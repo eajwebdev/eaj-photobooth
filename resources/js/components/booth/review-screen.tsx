@@ -16,6 +16,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 
 const TEXT_RECOMPOSE_DELAY_MS = 450;
 const LOOK_RECOMPOSE_DELAY_MS = 220;
+const READY_DELAY_MS = 800;
 
 export type { GuestDetails } from '@/components/booth/guest-fields';
 
@@ -30,6 +31,8 @@ interface ReviewScreenProps {
     onDetailsChange: (details: GuestDetails) => void;
     onRetake: (index: number) => void;
     onStartOver: () => void;
+    /** The collage as it would be saved right now, each time it settles. */
+    onReady?: (collage: Blob) => void;
     /** Receives the finished full-size collage. */
     onSave: (collage: Blob) => Promise<void>;
     saving: boolean;
@@ -50,6 +53,7 @@ export function ReviewScreen({
     onDetailsChange,
     onRetake,
     onStartOver,
+    onReady,
     onSave,
     saving,
     saveError,
@@ -147,6 +151,18 @@ export function ReviewScreen({
             alive = false;
         };
     }, [collage, stickers]);
+
+    const current = stickers.length > 0 ? stickered : collage;
+
+    useEffect(() => {
+        if (composing || !current || !onReady) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => onReady(current), READY_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [composing, current, onReady]);
 
     const save = async (overrideWish?: string) => {
         if (layout.style === 'wishcard' && !details.wish.trim() && overrideWish === undefined) {

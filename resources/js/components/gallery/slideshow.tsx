@@ -1,6 +1,7 @@
 import { AlbumQr } from '@/components/chapel/album-qr';
 import { GoldOrnament } from '@/components/chapel/gold-ornament';
 import { Monogram } from '@/components/chapel/monogram';
+import { CaptureVideo } from '@/components/gallery/capture-video';
 import { CodeGate } from '@/components/gallery/code-gate';
 import { PARTY_SLIDE_MS, PartySlide, type PartySlideKind } from '@/components/gallery/party-slides';
 import { useKiosk } from '@/hooks/use-kiosk';
@@ -266,13 +267,11 @@ export function Slideshow() {
                             transition={{ duration: 1.4, ease: 'easeInOut' }}
                         >
                             {current.mime.startsWith('video/') ? (
-                                <video
-                                    src={current.urls.media}
+                                <CaptureVideo
+                                    capture={current}
                                     autoPlay
-                                    muted
-                                    playsInline
                                     onEnded={advance}
-                                    onError={advance}
+                                    onFail={advance}
                                     className="max-h-full max-w-full shadow-[0_30px_80px_rgb(0_0_0/0.55)]"
                                 />
                             ) : (

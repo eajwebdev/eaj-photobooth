@@ -142,7 +142,8 @@ class Capture extends Model
      * Where the browser loads one of this capture's files: Google's image
      * servers once it lives in Drive (resized to $width when given), otherwise
      * this server's /storage. Drive serves only JPEG/PNG through its image
-     * servers; boomerang videos and GIFs go through the Drive download link.
+     * servers and refuses to play videos on other sites, so boomerangs are
+     * streamed from Drive through this server without being stored.
      */
     public function fileUrl(?string $path, ?int $width = null): ?string
     {
@@ -157,7 +158,7 @@ class Capture extends Model
         }
 
         if ($path === $this->media_path && ! in_array($this->mime, self::DRIVE_IMAGE_MIMES, true)) {
-            return 'https://drive.google.com/uc?export=download&id='.rawurlencode($fileId);
+            return route('api.captures.download', ['capture' => $this, 'view' => 1], absolute: false);
         }
 
         return sprintf('https://lh3.googleusercontent.com/d/%s=%s', rawurlencode($fileId), $width === null ? 's0' : "w{$width}");
@@ -220,6 +221,38 @@ class Capture extends Model
     }
 
     /**
+     * Deletes the server copies of a capture that lives in Drive, and the folder
+     * its raw shots leave empty. An original without a Drive ID is kept, because
+     * the server copy is then the only one. Returns how many files were deleted.
+     */
+    public function deleteServerCopies(): int
+    {
+        if (! $this->isStoredInDrive()) {
+            return 0;
+        }
+
+        $disk = Storage::disk('public');
+        $derivatives = [$this->thumb_path, $this->preview_path];
+        $deleted = 0;
+
+        foreach ($this->storedPaths() as $path) {
+            $replaceable = in_array($path, $derivatives, true) || $this->driveFileId($path) !== null;
+
+            if ($replaceable && $disk->exists($path) && $disk->delete($path)) {
+                $deleted++;
+            }
+        }
+
+        foreach ($this->shots->map(fn (CaptureShot $shot): string => dirname($shot->image_path))->unique() as $folder) {
+            if (basename($folder) === $this->uuid && $disk->directoryExists($folder) && $disk->allFiles($folder) === []) {
+                $disk->deleteDirectory($folder);
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
      * Deletes the capture and its files. A photo that lives in Google Drive
      * goes to the Drive trash, where it can be restored for 30 days.
      */
@@ -227,12 +260,17 @@ class Capture extends Model
     {
         Storage::disk('public')->delete($this->storedPaths());
 
-        if ($this->isStoredInDrive() && $this->drive_folder_id !== null) {
-            try {
-                app(GoogleDriveBackup::class)->trash($this->drive_folder_id);
-            } catch (Throwable $exception) {
-                // The guest-facing photo is gone either way; staff can tidy Drive by hand.
-                report($exception);
+        if ($this->isStoredInDrive()) {
+            // Directly uploaded captures share a folder, so only their own files go.
+            $driveIds = $this->drive_folder_id !== null ? [$this->drive_folder_id] : array_values($this->drive_files ?? []);
+
+            foreach ($driveIds as $driveId) {
+                try {
+                    app(GoogleDriveBackup::class)->trash($driveId);
+                } catch (Throwable $exception) {
+                    // The guest-facing photo is gone either way; staff can tidy Drive by hand.
+                    report($exception);
+                }
             }
         }
 

@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const ATTRACT_AFTER_MS = 60_000;
 const STAFF_HOLD_MS = 3000;
+const PRELOAD_AFTER_MS = 600;
 
 // The arch draws itself once per visit, not every time a guest group returns here.
 let introPlayed = false;
@@ -57,6 +58,17 @@ export default function Welcome({ recent }: WelcomeProps) {
             router.reload({ only: ['recent'] });
         }
     }, [isIdle]);
+
+    // Load the next screens while the guest reads this one, so tapping feels instant.
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            void import('@/pages/booth');
+            void import('@/pages/gallery');
+            router.prefetch('/booth', { method: 'get' }, { cacheFor: '1m' });
+        }, PRELOAD_AFTER_MS);
+
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const startBooth = useCallback(() => {
         if (getStation() === null && !stationDeferred.current) {

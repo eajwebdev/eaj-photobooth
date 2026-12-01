@@ -1,3 +1,4 @@
+import { sendDirectly, sendShots, SHOTS_FIELD, shouldUploadDirectly, type DirectUpload } from '@/lib/direct-upload';
 import { getStation } from '@/lib/station';
 import { createStore, del, entries, set, type UseStore } from 'idb-keyval';
 
@@ -41,12 +42,21 @@ export interface CaptureItem extends BaseItem {
     albumClientUuid: string | null;
     fields: Record<string, string>;
     files: QueuedFile[];
+    /** Upload links and progress while this goes straight to Google Drive. */
+    direct?: DirectUpload;
+    directFailures?: number;
+    /** Set when this capture goes through the server instead. */
+    viaServer?: boolean;
+    /** The photo is in the gallery; only its raw shots are still being sent. */
+    saved?: boolean;
+    /** Proves to the server that this device uploaded the photo the raw shots belong to. */
+    captureTicket?: string;
 }
 
 export type QueueItem = AlbumItem | CaptureItem;
 
 export interface QueueSnapshot {
-    items: Omit<QueueItem, 'files'>[];
+    items: (AlbumItem | Omit<CaptureItem, 'files' | 'direct' | 'captureTicket'>)[];
     waiting: number;
     failed: number;
     /** Upload progress 0–1 for items being sent right now. */
@@ -61,6 +71,7 @@ export interface UploadResult {
 
 const BASE_DELAY_MS = 2000;
 const MAX_DELAY_MS = 60_000;
+const RETRY_JITTER_MS = 1000;
 const TICK_MS = 4000;
 const HEARTBEAT_MS = 30_000;
 
@@ -94,8 +105,10 @@ function snapshot(): QueueSnapshot {
     return {
         items: list.map((item) => {
             if (item.kind === 'capture') {
-                const { files: _files, ...rest } = item;
+                const { files: _files, direct: _direct, captureTicket: _ticket, ...rest } = item;
                 void _files;
+                void _direct;
+                void _ticket;
 
                 return rest;
             }
@@ -132,7 +145,12 @@ function load(): Promise<void> {
     return loaded;
 }
 
-function send(item: QueueItem): Promise<{ status: number; body: Record<string, unknown> | null }> {
+interface Answer {
+    status: number;
+    body: Record<string, unknown> | null;
+}
+
+function send(item: QueueItem): Promise<Answer> {
     return new Promise((resolve) => {
         const xhr = new XMLHttpRequest();
         const form = new FormData();
@@ -181,15 +199,85 @@ function send(item: QueueItem): Promise<{ status: number; body: Record<string, u
     });
 }
 
-async function attempt(item: QueueItem): Promise<void> {
-    await persist({ ...item, state: 'uploading' });
-    const { status, body } = await send(item);
+/** The raw shots of a photo that is already in the gallery. */
+async function sendSavedShots(item: CaptureItem): Promise<{ item: CaptureItem; answer: Answer | null }> {
+    let current = item;
+    const outcome = await sendShots(current, async (direct) => {
+        current = { ...current, direct };
+        await persist(current);
+    });
+
+    // Sent, or not wanted any more (the photo was deleted, or already has them).
+    return { item: current, answer: outcome.kind === 'retry' ? null : { status: 200, body: null } };
+}
+
+/** Tries Google Drive first. A null answer means it will be tried again later. */
+async function sendCapture(item: CaptureItem): Promise<{ item: CaptureItem; answer: Answer | null }> {
+    let current = item;
+
+    if (!shouldUploadDirectly(current)) {
+        return { item: current, answer: await send(current) };
+    }
+
+    const outcome = await sendDirectly(
+        current,
+        async (direct) => {
+            current = { ...current, direct };
+            await persist(current);
+        },
+        (fraction) => {
+            progress[current.id] = fraction;
+            emit();
+        },
+    );
+
+    if (outcome.kind === 'done') {
+        const captureTicket = current.direct?.ticket;
+
+        return { item: { ...current, captureTicket }, answer: { status: outcome.status, body: outcome.body } };
+    }
+
+    if (outcome.kind === 'server') {
+        current = { ...current, direct: undefined, viaServer: true };
+        delete progress[current.id];
+        await persist(current);
+
+        return { item: current, answer: await send(current) };
+    }
+
+    return { item: { ...current, directFailures: (current.directFailures ?? 0) + (outcome.counts ? 1 : 0) }, answer: null };
+}
+
+async function attempt(queued: QueueItem): Promise<void> {
+    let item: QueueItem = { ...queued, state: 'uploading' };
+    await persist(item);
+
+    let answer: Answer | null;
+
+    if (item.kind === 'capture') {
+        ({ item, answer } = await (item.saved ? sendSavedShots(item) : sendCapture(item)));
+    } else {
+        answer = await send(item);
+    }
+
+    const { status, body } = answer ?? { status: 0, body: null };
     delete progress[item.id];
 
     if (status >= 200 && status < 300) {
-        items.delete(item.id);
-        await del(item.id, queueStore()).catch(() => undefined);
-        emit();
+        const shots = item.kind === 'capture' && !item.saved && item.captureTicket ? item.files.filter((file) => file.field === SHOTS_FIELD) : [];
+
+        if (item.kind === 'capture' && shots.length > 0) {
+            await persist({ ...item, files: shots, direct: undefined, saved: true, attempts: 0, nextAttemptAt: 0, state: 'pending' });
+        } else {
+            items.delete(item.id);
+            await del(item.id, queueStore()).catch(() => undefined);
+            emit();
+        }
+
+        // Listeners heard about this photo when it was saved, before its raw shots.
+        if (item.kind === 'capture' && item.saved) {
+            return;
+        }
 
         const data = (body?.data ?? {}) as Record<string, unknown>;
         uploadedListeners.forEach((listener) => listener({ item, data }));
@@ -206,10 +294,17 @@ async function attempt(item: QueueItem): Promise<void> {
         return;
     }
 
-    await persist({ ...item, attempts, state: 'pending', nextAttemptAt: Date.now() + backoffDelay(attempts), error: undefined });
+    // A random extra second keeps many phones from retrying at the same moment.
+    const nextAttemptAt = Date.now() + backoffDelay(attempts) + Math.random() * RETRY_JITTER_MS;
+    await persist({ ...item, attempts, state: 'pending', nextAttemptAt, error: undefined });
 }
 
-/** Sends every item that is due, oldest first (albums before their captures). One at a time. */
+/** Albums before their captures, and raw shots only when no photo is waiting. */
+function priority(item: QueueItem): number {
+    return item.kind === 'album' ? 0 : item.saved ? 2 : 1;
+}
+
+/** Sends every item that is due, by priority and then oldest first. One at a time. */
 export async function processQueue(force = false): Promise<void> {
     await load();
 
@@ -224,7 +319,7 @@ export async function processQueue(force = false): Promise<void> {
             const now = Date.now();
             const next = [...items.values()]
                 .filter((item) => item.state === 'pending' && (force || item.nextAttemptAt <= now))
-                .sort((a, b) => (a.kind === b.kind ? a.createdAt - b.createdAt : a.kind === 'album' ? -1 : 1))[0];
+                .sort((a, b) => priority(a) - priority(b) || a.createdAt - b.createdAt)[0];
 
             if (!next || (typeof navigator !== 'undefined' && navigator.onLine === false && !force)) {
                 break;

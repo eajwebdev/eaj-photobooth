@@ -9,6 +9,10 @@
 
         <title inertia>{{ config('app.name', 'Edwin & Jochel Photobooth') }}</title>
 
+        @if (config('photobooth.storage') === 'drive')
+            <link rel="preconnect" href="https://lh3.googleusercontent.com">
+        @endif
+
         @routes
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])

@@ -1,8 +1,9 @@
+import { CaptureImage } from '@/components/gallery/capture-image';
 import { HeartButton } from '@/components/gallery/heart-button';
-import { useInView } from '@/hooks/use-in-view';
 import type { CaptureData } from '@/lib/captures';
+import { rememberTile } from '@/lib/tile-origin';
 import { cn } from '@/lib/utils';
-import { Crown, Repeat } from 'lucide-react';
+import { Crown, Play } from 'lucide-react';
 import { memo, useState, type CSSProperties } from 'react';
 
 interface GalleryTileProps {
@@ -17,12 +18,12 @@ export function tileRatio(capture: Pick<CaptureData, 'width' | 'height'>): numbe
 }
 
 /**
- * One photo in the grid: the dominant colour fills the space until the 520px
- * thumbnail fades in. Boomerangs play (muted) only while they are on screen.
+ * One photo in the grid: the dominant colour and a soft gold shimmer fill the
+ * space until the 520px thumbnail fades in. Boomerangs show their still and
+ * play when opened, so scrolling stays smooth and light on data.
  */
 export const GalleryTile = memo(function GalleryTile({ capture, onOpen, hearts = false }: GalleryTileProps) {
     const [loaded, setLoaded] = useState(false);
-    const isVideo = capture.type === 'boomerang' && capture.mime.startsWith('video/');
     const ratio = tileRatio(capture);
 
     return (
@@ -39,11 +40,16 @@ export const GalleryTile = memo(function GalleryTile({ capture, onOpen, hearts =
         >
             <button
                 type="button"
-                onClick={() => onOpen(capture)}
+                onClick={(event) => {
+                    rememberTile(event.currentTarget);
+                    onOpen(capture);
+                }}
                 aria-label={capture.guest_name ? `Open photo from ${capture.guest_name}` : 'Open photo'}
                 className="focus-visible:outline-gold-light absolute inset-0 block size-full transition-transform duration-200 active:scale-[0.985]"
             >
-                <img
+                {!loaded && <span className="je-shimmer absolute inset-0" aria-hidden="true" />}
+
+                <CaptureImage
                     src={capture.urls.thumb}
                     alt=""
                     loading="lazy"
@@ -52,17 +58,18 @@ export const GalleryTile = memo(function GalleryTile({ capture, onOpen, hearts =
                     className={cn('absolute inset-0 size-full object-cover transition-opacity duration-500', loaded ? 'opacity-100' : 'opacity-0')}
                 />
 
-                {isVideo && <LoopWhileVisible src={capture.urls.media} />}
-
                 {capture.type === 'boomerang' && (
-                    <span className="frosted absolute top-2 left-2 flex size-8 items-center justify-center rounded-full" aria-hidden="true">
-                        <Repeat className="text-gold-light size-4" />
+                    <span
+                        className="border-gold-light/40 bg-navy/60 absolute top-1/2 left-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border"
+                        aria-hidden="true"
+                    >
+                        <Play className="text-gold-light ml-0.5 size-5" fill="currentColor" />
                     </span>
                 )}
 
                 {capture.is_couple_favourite && (
                     <span
-                        className="frosted absolute top-2 right-2 flex size-8 items-center justify-center rounded-full"
+                        className="bg-navy/60 absolute top-2 right-2 flex size-8 items-center justify-center rounded-full"
                         title="The couple's favourite"
                     >
                         <Crown className="text-gold size-4" aria-label="The couple's favourite" />
@@ -84,14 +91,3 @@ export const GalleryTile = memo(function GalleryTile({ capture, onOpen, hearts =
         </div>
     );
 });
-
-/** Plays a boomerang only while it is on screen, so a long gallery stays light. */
-function LoopWhileVisible({ src }: { src: string }) {
-    const [ref, inView] = useInView<HTMLSpanElement>('120px');
-
-    return (
-        <span ref={ref} className="absolute inset-0" aria-hidden="true">
-            {inView && <video src={src} autoPlay loop muted playsInline preload="metadata" className="size-full object-cover" />}
-        </span>
-    );
-}

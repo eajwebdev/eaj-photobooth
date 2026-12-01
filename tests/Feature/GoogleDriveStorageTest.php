@@ -90,12 +90,12 @@ it('serves a photo stored in Drive from Google’s image servers at gallery size
         ->assertJsonPath('data.urls.download', '/api/captures/'.$capture->uuid.'/download');
 });
 
-it('serves a boomerang video from the Drive download link and its poster as an image', function () {
+it('streams a boomerang video through this server and serves its poster as an image', function () {
     $capture = Capture::factory()->boomerang()->storedInDrive()->create();
 
     $response = $this->getJson('/api/captures/'.$capture->uuid);
 
-    $response->assertJsonPath('data.urls.media', 'https://drive.google.com/uc?export=download&id=drive-media')
+    $response->assertJsonPath('data.urls.media', '/api/captures/'.$capture->uuid.'/download?view=1')
         ->assertJsonPath('data.urls.poster', 'https://lh3.googleusercontent.com/d/drive-poster=s0')
         ->assertJsonPath('data.urls.thumb', 'https://lh3.googleusercontent.com/d/drive-poster=w520');
 });

@@ -1,3 +1,5 @@
+import { CaptureImage } from '@/components/gallery/capture-image';
+import { cn } from '@/lib/utils';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 const MAX_SCALE = 4;
@@ -6,6 +8,12 @@ const SWIPE_PX = 70;
 
 interface ZoomableImageProps {
     src: string;
+    /** The small picture already on the phone, shown until `src` arrives. */
+    placeholder: string;
+    /** Width divided by height, so both pictures fill the same space. */
+    aspect: number;
+    /** Where to load it from when Google will not serve it. */
+    lastResort?: string;
     alt: string;
     /** -1 for previous, +1 for next. Only fires while not zoomed in. */
     onSwipe: (direction: -1 | 1) => void;
@@ -22,7 +30,8 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
  * A photo you can pinch to zoom (up to 4×), drag around when zoomed, double-tap
  * to zoom in or out, and swipe sideways to move to the next photo.
  */
-export function ZoomableImage({ src, alt, onSwipe }: ZoomableImageProps) {
+export function ZoomableImage({ src, placeholder, aspect, lastResort, alt, onSwipe }: ZoomableImageProps) {
+    const [loaded, setLoaded] = useState(false);
     const [scale, setScale] = useState(1);
     const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
     const [swipeX, setSwipeX] = useState(0);
@@ -35,6 +44,7 @@ export function ZoomableImage({ src, alt, onSwipe }: ZoomableImageProps) {
         setScale(1);
         setOffset({ x: 0, y: 0 });
         setSwipeX(0);
+        setLoaded(false);
     }, [src]);
 
     const onPointerDown = (event: PointerEvent) => {
@@ -124,22 +134,32 @@ export function ZoomableImage({ src, alt, onSwipe }: ZoomableImageProps) {
     return (
         <div
             className="flex size-full touch-none items-center justify-center overflow-hidden select-none"
+            style={{ containerType: 'size' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
         >
-            <img
-                src={src}
-                alt={alt}
-                draggable={false}
-                data-saveable
-                className="max-h-full max-w-full object-contain shadow-[0_20px_50px_rgb(0_0_0/0.5)]"
+            <div
+                className="relative max-h-full w-full shadow-[0_20px_50px_rgb(0_0_0/0.5)]"
                 style={{
+                    width: `min(100cqw, calc(100cqh * ${aspect}), 1080px)`,
+                    aspectRatio: aspect,
                     transform: `translate(${offset.x + swipeX}px, ${offset.y}px) scale(${scale})`,
                     transition: dragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-            />
+            >
+                <img src={placeholder} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
+                <CaptureImage
+                    src={src}
+                    lastResort={lastResort}
+                    alt={alt}
+                    draggable={false}
+                    data-saveable
+                    onLoad={() => setLoaded(true)}
+                    className={cn('absolute inset-0 size-full object-contain transition-opacity duration-300', loaded ? 'opacity-100' : 'opacity-0')}
+                />
+            </div>
         </div>
     );
 }
