@@ -13,7 +13,8 @@ import { ApiError } from '@/lib/api';
 import { pinFetch, storedPin, storePin } from '@/lib/pin-api';
 import { getStation } from '@/lib/station';
 import { cn } from '@/lib/utils';
-import { Head, Link } from '@inertiajs/react';
+import type { SharedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { House, LockKeyhole } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -28,9 +29,11 @@ const TABS: { value: Tab; label: string }[] = [
     { value: 'export', label: 'Export' },
 ];
 
-/** The staff control room, behind the admin PIN. */
+/** The staff control room, behind the admin PIN or the administrator login at /login. */
 export default function AdminControlRoom() {
-    const [unlocked, setUnlocked] = useState<boolean | null>(null);
+    const { auth } = usePage<SharedData>().props;
+    const signedInAsAdmin = auth.user?.is_admin === true;
+    const [unlocked, setUnlocked] = useState<boolean | null>(signedInAsAdmin ? true : null);
     const [tab, setTab] = useState<Tab>('overview');
     const [station, setStationName] = useState<string | null>(null);
     const [renaming, setRenaming] = useState(false);
@@ -47,6 +50,10 @@ export default function AdminControlRoom() {
     useEffect(() => {
         setStationName(getStation());
 
+        if (signedInAsAdmin) {
+            return;
+        }
+
         if (!storedPin('admin')) {
             setUnlocked(false);
 
@@ -59,11 +66,17 @@ export default function AdminControlRoom() {
                 storePin('admin', null);
                 setUnlocked(false);
             });
-    }, []);
+    }, [signedInAsAdmin]);
 
     const lock = useCallback(() => {
         storePin('admin', null);
         setUnlocked(false);
+    }, []);
+
+    // Signed in with the administrator account: Lock signs out, so the next person needs the password or PIN.
+    const signOut = useCallback(() => {
+        storePin('admin', null);
+        router.post(route('logout'));
     }, []);
 
     const checkPin = useCallback(async (pin: string): Promise<string | null> => {
@@ -91,9 +104,14 @@ export default function AdminControlRoom() {
                             <Monogram />
                         </div>
                         <PinPad title="Staff only" hint="Enter the admin PIN to open the control room." onSubmit={checkPin} />
-                        <Link href="/" className="text-mist/70 inline-flex min-h-12 items-center text-sm underline underline-offset-4">
-                            Back to the welcome screen
-                        </Link>
+                        <div className="flex flex-wrap items-center justify-center gap-x-6">
+                            <Link href={route('login')} className="text-gold-light inline-flex min-h-12 items-center text-sm underline underline-offset-4">
+                                Sign in with username
+                            </Link>
+                            <Link href="/" className="text-mist/70 inline-flex min-h-12 items-center text-sm underline underline-offset-4">
+                                Back to the welcome screen
+                            </Link>
+                        </div>
                     </div>
                 )}
             </RoyalBackground>
@@ -154,9 +172,9 @@ export default function AdminControlRoom() {
                             <House className="size-5 sm:hidden" strokeWidth={1.5} aria-hidden="true" />
                             <span className="hidden sm:inline">Welcome screen</span>
                         </Link>
-                        <GhostButton type="button" onClick={lock} className="min-h-11 gap-1.5 px-4 text-sm">
+                        <GhostButton type="button" onClick={signedInAsAdmin ? signOut : lock} className="min-h-11 gap-1.5 px-4 text-sm">
                             <LockKeyhole className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                            Lock
+                            {signedInAsAdmin ? 'Sign out' : 'Lock'}
                         </GhostButton>
                     </div>
                 </div>

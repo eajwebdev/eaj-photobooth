@@ -8,8 +8,8 @@ test('login screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('the administrator can authenticate with their email', function () {
+    $user = User::factory()->admin()->create();
 
     $response = $this->post('/login', [
         'email' => $user->email,
@@ -17,7 +17,18 @@ test('users can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('admin', absolute: false));
+});
+
+test('an account that is not the administrator can not sign in', function () {
+    User::factory()->create(['username' => 'someone']);
+
+    $this->post('/login', [
+        'username' => 'someone',
+        'password' => 'password',
+    ])->assertSessionHasErrors(['username' => __('auth.failed')]);
+
+    $this->assertGuest();
 });
 
 test('users can not authenticate with invalid password', function () {

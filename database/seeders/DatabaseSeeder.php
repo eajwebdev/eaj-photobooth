@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             LayoutSeeder::class,
             ChallengeSeeder::class,
+            AdminUserSeeder::class,
         ]);
     }
 }

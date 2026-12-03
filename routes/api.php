@@ -28,6 +28,9 @@ use App\Http\Controllers\Api\PartyStateController;
 use App\Http\Controllers\Api\QuizController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StationHeartbeatController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:browse')->group(function () {
@@ -66,7 +69,12 @@ Route::middleware('throttle:uploads')->group(function () {
     Route::post('stations/heartbeat', StationHeartbeatController::class)->name('api.stations.heartbeat');
 });
 
-Route::prefix('admin')->name('admin.')->middleware(['throttle:admin', 'pin:admin'])->group(function () {
+/*
+ * Session cookies (no CSRF token) let an administrator signed in at /login skip
+ * the PIN. The session cookie is SameSite=Lax, so other sites cannot send it
+ * with a write request.
+ */
+Route::prefix('admin')->name('admin.')->middleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, 'throttle:admin', 'pin:admin'])->group(function () {
     Route::post('session', [PinSessionController::class, 'store'])->name('session.store');
     Route::get('stats', AdminStatsController::class)->name('stats');
     Route::post('drive/check', [DriveBackupController::class, 'check'])->name('drive.check');

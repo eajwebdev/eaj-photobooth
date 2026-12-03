@@ -91,7 +91,10 @@ export interface RecentCollage {
 export interface User {
     id: number;
     name: string;
+    username?: string | null;
     email: string;
+    /** Signed in at /login with the Control room account: no PIN needed. */
+    is_admin?: boolean;
     avatar?: string;
     email_verified_at: string | null;
     created_at: string;

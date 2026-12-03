@@ -39,6 +39,16 @@ return [
 
     'keepsake_pin' => env('PHOTOBOOTH_KEEPSAKE_PIN'),
 
+    /*
+    | The account that signs in at /login and opens the Control room without
+    | a PIN. Created (or its password reset) by php artisan db:seed.
+    */
+    'admin_user' => [
+        'username' => env('PHOTOBOOTH_ADMIN_USERNAME'),
+        'password' => env('PHOTOBOOTH_ADMIN_PASSWORD'),
+        'email' => env('PHOTOBOOTH_ADMIN_EMAIL'),
+    ],
+
     'download_prefix' => env('PHOTOBOOTH_DOWNLOAD_PREFIX', 'Edwin-Jochel-Wedding'),
 
     'countdown_seconds' => 3,

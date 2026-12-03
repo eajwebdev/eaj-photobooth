@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Guards staff and couple endpoints with a PIN sent in the X-Admin-Pin or
- * X-Keepsake-Pin header. Wrong guesses are rate limited per device.
+ * X-Keepsake-Pin header. Wrong guesses are rate limited per device. An
+ * administrator signed in at /login passes the admin check without a PIN.
  *
  * Usage: ->middleware('pin:admin') or ->middleware('pin:keepsake')
  */
@@ -27,6 +28,10 @@ class EnsurePin
      */
     public function handle(Request $request, Closure $next, string $kind = 'admin'): Response
     {
+        if ($kind === 'admin' && $request->user()?->is_admin) {
+            return $next($request);
+        }
+
         $limiterKey = "pin-failures:{$kind}:".$request->ip();
 
         if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_FAILURES)) {
