@@ -93,15 +93,6 @@ export function GuestFields({ details, onChange, wishInputId }: GuestFieldsProps
                             </button>
                         ))}
                     </div>
-                    <label className="mt-2 flex items-center gap-3">
-                        <span className="text-mist/80 text-sm">Table number</span>
-                        <input
-                            inputMode="numeric"
-                            value={details.tableNo ?? ''}
-                            onChange={(event) => update({ tableNo: event.target.value.replace(/\D/g, '').slice(0, 3) })}
-                            className="border-gold-light/30 bg-navy text-mist focus:border-gold h-12 w-24 rounded-2xl border px-4 text-center focus:outline-none"
-                        />
-                    </label>
                 </fieldset>
             )}
 

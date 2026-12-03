@@ -87,11 +87,11 @@ export default function Keepsake() {
 
     if (unlocked !== true) {
         return (
-            <RoyalBackground className="flex items-center justify-center px-4 py-10">
+            <RoyalBackground className="short:py-4 flex items-center justify-center px-4 py-10">
                 <Head title="Our keepsake" />
                 {unlocked === false && (
-                    <div className="flex flex-col items-center gap-8">
-                        <div className="w-20">
+                    <div className="flex w-full flex-col items-center gap-8">
+                        <div className="short:hidden w-20">
                             <Monogram />
                         </div>
                         <PinPad title="Our keepsake" hint={`For ${photobooth.couple.short}. Enter your keepsake PIN.`} onSubmit={checkPin} />

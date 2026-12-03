@@ -6,6 +6,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A phone held sideways: wide but short. Screens move their controls to the sides. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 540px));
+
 /*
  * Royal Chapel — the design system for Edwin & Jochel's photobooth.
  * Navy grounds, gold accents, Bodoni Moda for names and numerals, Jost for UI.

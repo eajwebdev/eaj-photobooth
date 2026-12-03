@@ -1,5 +1,5 @@
 import { LayoutPreview } from '@/components/booth/layout-preview';
-import { GoldButton } from '@/components/chapel/gold-button';
+import { GhostButton, GoldButton } from '@/components/chapel/gold-button';
 import { Toggle } from '@/components/chapel/toggle';
 import { ApiError } from '@/lib/api';
 import type { Layout } from '@/lib/layouts';
@@ -8,13 +8,14 @@ import { pinFetch } from '@/lib/pin-api';
 import { cn } from '@/lib/utils';
 import type { CaptureMode, LookSlug, PartyModule, PhotoboothSettings } from '@/types';
 import { router } from '@inertiajs/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 
 type AdminSettings = PhotoboothSettings & { gallery_code: string | null; has_keepsake_pin: boolean };
 
 const MODULES: { key: PartyModule; label: string; description: string }[] = [
     { key: 'stickers', label: 'Sticker studio', description: 'Guests add stickers to their collage before saving' },
-    { key: 'who_are_you', label: 'Who are you?', description: 'Family of the bride, barkada, table number…' },
+    { key: 'who_are_you', label: 'Who are you?', description: 'Family of the bride, family of the groom, barkada…' },
     { key: 'challenges', label: 'Photo challenges', description: 'A deck of fun photo ideas on the booth' },
     { key: 'hearts', label: 'Hearts', description: 'Guests heart their favourite photos in the gallery' },
     { key: 'quiz', label: 'Couple quiz', description: 'How well do guests know the couple?' },
@@ -55,10 +56,15 @@ export function SettingsPanel({ onLocked }: { onLocked: () => void }) {
     const [pins, setPins] = useState({ admin: '', keepsake: '' });
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+    /** The settings as last loaded or saved, to tell when there is something to save. */
+    const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
 
     useEffect(() => {
         pinFetch<{ data: AdminSettings }>('admin', '/settings')
-            .then(({ data }) => setDraft(data))
+            .then(({ data }) => {
+                setDraft(data);
+                setSavedSnapshot(JSON.stringify(data));
+            })
             .catch((caught: ApiError) => (caught.status === 401 ? onLocked() : setMessage({ tone: 'error', text: caught.message })));
         pinFetch<{ data: Layout[] }>('admin', '/layouts')
             .then(({ data }) => setLayouts(data))
@@ -105,6 +111,7 @@ export function SettingsPanel({ onLocked }: { onLocked: () => void }) {
         try {
             const { data } = await pinFetch<{ data: AdminSettings }>('admin', '/settings', { method: 'PUT', body: JSON.stringify(payload) });
             setDraft(data);
+            setSavedSnapshot(JSON.stringify(data));
             setPins({ admin: '', keepsake: '' });
 
             if (pins.admin) {
@@ -122,9 +129,44 @@ export function SettingsPanel({ onLocked }: { onLocked: () => void }) {
     };
 
     const previewLayouts = layouts.filter((layout) => layout.slug === 'classic-portrait' || layout.slug === 'photo-strip-3');
+    const unsaved = JSON.stringify(draft) !== savedSnapshot || pins.admin !== '' || pins.keepsake !== '';
 
     return (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className={cn('grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]', (unsaved || message) && 'pb-24 lg:pb-0')}>
+            {/* Phones and tablets: once anything changes, Save is always under the thumb, not at the end of a long form. */}
+            {/* It also carries the result of saving, which would otherwise be at the very end of the page. */}
+            <AnimatePresence>
+                {(unsaved || saving || message) && (
+                    <motion.div
+                        className="frosted pb-safe fixed inset-x-0 bottom-0 z-30 border-x-0 border-b-0 lg:hidden"
+                        initial={{ y: '100%' }}
+                        animate={{ y: 0 }}
+                        exit={{ y: '100%' }}
+                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pt-3 sm:px-6">
+                            <p
+                                role={message?.tone === 'error' ? 'alert' : 'status'}
+                                className={cn(
+                                    'min-w-0 text-sm',
+                                    message ? (message.tone === 'error' ? 'text-[#f0b3aa]' : 'text-gold-light') : 'text-mist/80',
+                                )}
+                            >
+                                {message?.text ?? 'Unsaved changes'}
+                            </p>
+                            {unsaved || saving ? (
+                                <GoldButton type="button" className="shrink-0" onClick={() => void save()} disabled={saving}>
+                                    {saving ? 'Saving…' : 'Save settings'}
+                                </GoldButton>
+                            ) : (
+                                <GhostButton type="button" className="shrink-0" onClick={() => setMessage(null)}>
+                                    Dismiss
+                                </GhostButton>
+                            )}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             <div className="flex flex-col gap-8">
                 <Section title="The couple">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -460,7 +502,7 @@ export function SettingsPanel({ onLocked }: { onLocked: () => void }) {
                 {message && (
                     <p
                         role={message.tone === 'error' ? 'alert' : 'status'}
-                        className={cn('text-sm', message.tone === 'error' ? 'text-[#f0b3aa]' : 'text-gold-light')}
+                        className={cn('hidden text-sm lg:block', message.tone === 'error' ? 'text-[#f0b3aa]' : 'text-gold-light')}
                     >
                         {message.text}
                     </p>

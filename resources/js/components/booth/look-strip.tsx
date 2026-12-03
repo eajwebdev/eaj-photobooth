@@ -17,8 +17,8 @@ interface LookStripProps {
     className?: string;
 }
 
-/** Scrolls the row so the chosen look sits in the middle, without moving the page around it. */
-function useCenterSelected(container: RefObject<HTMLElement | null>, slug: LookSlug, trigger?: string) {
+/** Scrolls the row (or column) so the chosen look sits in the middle, without moving the page around it. */
+function useCenterSelected(container: RefObject<HTMLElement | null>, slug: LookSlug, trigger?: string, vertical = false) {
     useEffect(() => {
         const strip = container.current;
         const element = strip?.querySelector<HTMLElement>(`[data-look="${slug}"]`);
@@ -27,8 +27,14 @@ function useCenterSelected(container: RefObject<HTMLElement | null>, slug: LookS
             return;
         }
 
+        if (vertical) {
+            strip.scrollTo({ top: element.offsetTop - strip.clientHeight / 2 + element.clientHeight / 2, behavior: 'smooth' });
+
+            return;
+        }
+
         strip.scrollTo({ left: element.offsetLeft - strip.clientWidth / 2 + element.clientWidth / 2, behavior: 'smooth' });
-    }, [container, slug, trigger]);
+    }, [container, slug, trigger, vertical]);
 }
 
 /**
@@ -139,22 +145,29 @@ interface LookChipsProps {
     looks: LookSlug[];
     selected: LookSlug;
     onSelect: (look: LookSlug) => void;
+    /** Vertical: a column down the side of the screen, for a phone held sideways. */
+    orientation?: 'horizontal' | 'vertical';
     className?: string;
 }
 
 /** A slim row of look names over the live camera, like the mode dial of a phone camera. */
-export function LookChips({ looks, selected, onSelect, className }: LookChipsProps) {
+export function LookChips({ looks, selected, onSelect, orientation = 'horizontal', className }: LookChipsProps) {
     const rowRef = useRef<HTMLDivElement>(null);
+    const vertical = orientation === 'vertical';
 
-    useCenterSelected(rowRef, selected);
+    useCenterSelected(rowRef, selected, undefined, vertical);
 
     return (
         <div
             ref={rowRef}
             role="radiogroup"
             aria-label="Filters"
+            aria-orientation={orientation}
             className={cn(
-                'flex w-full snap-x gap-1.5 overflow-x-auto px-[max(1rem,calc(50%-6rem))] [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] [scrollbar-width:none]',
+                'flex [scrollbar-width:none]',
+                vertical
+                    ? 'size-full snap-y flex-col items-stretch gap-1 overflow-y-auto py-[max(1rem,calc(50%-1.5rem))] [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)]'
+                    : 'w-full snap-x gap-1.5 overflow-x-auto px-[max(1rem,calc(50%-6rem))] [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]',
                 className,
             )}
         >
@@ -171,6 +184,7 @@ export function LookChips({ looks, selected, onSelect, className }: LookChipsPro
                         onClick={() => onSelect(slug)}
                         className={cn(
                             'min-h-9 shrink-0 snap-center rounded-full px-3.5 text-sm whitespace-nowrap transition-colors duration-200',
+                            vertical && 'min-h-10 px-2 text-center',
                             isSelected ? 'bg-gold-leaf text-navy font-medium' : 'text-mist/85 [text-shadow:0_1px_6px_rgb(12_28_69/0.9)]',
                         )}
                     >

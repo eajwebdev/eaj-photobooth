@@ -70,17 +70,18 @@ export function PinPad({ onSubmit, title, hint, submitLabel = 'Unlock', minLengt
     }, [erase, press, submit]);
 
     const keyClass =
-        'flex size-[4.5rem] items-center justify-center rounded-full border border-gold-light/25 font-display text-[1.75rem] text-mist ' +
+        'flex size-[4.5rem] short:size-14 short:text-2xl items-center justify-center rounded-full border border-gold-light/25 font-display text-[1.75rem] text-mist ' +
         'transition-[transform,background-color] duration-150 ease-chapel active:scale-[0.94] active:bg-gold-light/15 hover:bg-gold-light/5';
 
+    // Sideways on a phone: title, dots and the button on the left, the keypad on the right, so nothing needs scrolling.
     return (
-        <div className="flex w-full max-w-xs flex-col items-center gap-7">
+        <div className="short:grid short:max-w-2xl short:grid-cols-[minmax(0,1fr)_auto] short:items-center short:gap-x-12 short:gap-y-4 flex w-full max-w-xs flex-col items-center gap-7">
             <div className="flex flex-col items-center gap-2 text-center">
                 <h1 className="font-display text-gold-light text-3xl italic">{title}</h1>
                 {hint && <p className="text-mist/70 text-sm">{hint}</p>}
             </div>
 
-            <motion.div animate={shake} className="flex h-5 items-center gap-3.5" aria-live="polite">
+            <motion.div animate={shake} className="short:justify-self-center flex h-5 items-center gap-3.5" aria-live="polite">
                 <span className="sr-only">{pin.length} digits entered</span>
                 {Array.from({ length: Math.max(minLength, pin.length) }, (_, index) => (
                     <span
@@ -98,7 +99,7 @@ export function PinPad({ onSubmit, title, hint, submitLabel = 'Unlock', minLengt
                 {error}
             </p>
 
-            <div className="grid grid-cols-3 gap-x-5 gap-y-4">
+            <div className="short:col-start-2 short:row-span-4 short:row-start-1 short:gap-x-4 short:gap-y-2 grid grid-cols-3 gap-x-5 gap-y-4">
                 {KEYS.map((digit) => (
                     <button key={digit} type="button" className={keyClass} onClick={() => press(digit)}>
                         {digit}

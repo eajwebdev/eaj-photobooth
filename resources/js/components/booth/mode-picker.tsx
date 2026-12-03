@@ -30,8 +30,10 @@ export function ModePicker({ modes, onPick, challenges = [], onPickChallenge }: 
     const reduceMotion = useReducedMotion();
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex flex-1 flex-col items-center justify-center gap-[clamp(1rem,3dvh,2.5rem)] py-4 sm:flex-row sm:py-8">
+        // Scrolls when the challenge deck does not fit, so it can always be reached.
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 [scrollbar-width:none]">
+            {/* Two windows side by side on every screen, so both choices (and the challenges) show at once on a phone. */}
+            <div className="flex flex-1 flex-row items-stretch justify-center gap-3 py-4 sm:items-center sm:gap-[clamp(1rem,3dvh,2.5rem)] sm:py-8">
                 {modes.map((mode, index) => {
                     const copy = MODES[mode];
 
@@ -44,14 +46,14 @@ export function ModePicker({ modes, onPick, challenges = [], onPickChallenge }: 
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6, delay: index * 0.12, ease: [0.22, 1, 0.36, 1] }}
                             whileTap={{ scale: 0.97 }}
-                            className="group border-gold-light/30 bg-navy-2/55 hover:border-gold-light/60 relative flex w-full max-w-[22rem] flex-1 flex-col items-center justify-center rounded-t-[999px] rounded-b-[2rem] border px-6 pt-[clamp(2.5rem,7dvh,5rem)] pb-[clamp(1.25rem,3.5dvh,2.5rem)] text-center shadow-[inset_0_0_0_6px_rgb(12_28_69/0.55),inset_0_0_0_7px_rgb(232_210_155/0.16)] transition-colors duration-200 sm:h-[min(34rem,calc(100dvh-10rem))] sm:w-[min(24rem,42vw)] sm:max-w-none sm:flex-none"
+                            className="group border-gold-light/30 bg-navy-2/55 hover:border-gold-light/60 relative flex max-h-[30rem] min-h-[19rem] w-full max-w-[22rem] min-w-0 flex-1 flex-col items-center justify-center rounded-t-[999px] rounded-b-[1.5rem] border px-3 pt-[clamp(2.5rem,7dvh,5rem)] pb-[clamp(1.25rem,3.5dvh,2.5rem)] text-center shadow-[inset_0_0_0_6px_rgb(12_28_69/0.55),inset_0_0_0_7px_rgb(232_210_155/0.16)] transition-colors duration-200 sm:h-[min(34rem,calc(100dvh-10rem))] sm:max-h-none sm:min-h-0 sm:w-[min(24rem,42vw)] sm:max-w-none sm:flex-none sm:rounded-b-[2rem] sm:px-6"
                         >
-                            <span className="text-gold w-[min(40vw,15dvh,11rem)]">{copy.art(!reduceMotion)}</span>
-                            <span className="font-display text-mist mt-[clamp(0.75rem,2.5dvh,1.75rem)] text-[clamp(1.8rem,4.6dvh,2.75rem)] leading-tight italic">
+                            <span className="text-gold w-[min(28vw,15dvh,11rem)]">{copy.art(!reduceMotion)}</span>
+                            <span className="font-display text-mist mt-[clamp(0.75rem,2.5dvh,1.75rem)] text-[clamp(1.45rem,min(7vw,4.6dvh),2.75rem)] leading-tight italic">
                                 {copy.title}
                             </span>
                             <GoldOrnament className="my-3" width="w-8" />
-                            <span className="text-mist/75 max-w-[22ch] text-[clamp(0.95rem,2dvh,1.1rem)] leading-snug">{copy.body}</span>
+                            <span className="text-mist/75 max-w-[22ch] text-[clamp(0.9rem,2dvh,1.1rem)] leading-snug">{copy.body}</span>
                         </motion.button>
                     );
                 })}

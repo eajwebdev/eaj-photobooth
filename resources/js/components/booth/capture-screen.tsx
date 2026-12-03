@@ -27,6 +27,9 @@ const FRONT_FLASH_MIN_MS = 300;
 const TOP_BAR = 84;
 const BOTTOM_BAR = 176;
 const LOOK_CHIPS_BAR = 48;
+/** At or below this height, a sideways screen moves the controls into rails at the sides. */
+const COMPACT_MAX_HEIGHT = 540;
+const RAIL_GAP = 12;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -87,9 +90,12 @@ export function CaptureScreen({
     const containerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const previewRef = useRef<HTMLDivElement>(null);
+    const leftRailRef = useRef<HTMLDivElement>(null);
+    const rightRailRef = useRef<HTMLDivElement>(null);
     const cancelled = useRef(false);
 
     const [screen, setScreen] = useState<Size>({ w: 0, h: 0 });
+    const [rails, setRails] = useState<{ left: number; right: number }>({ left: 0, right: 0 });
     const [videoSize, setVideoSize] = useState<Size | null>(null);
     const [running, setRunning] = useState(false);
     const [activeIndex, setActiveIndex] = useState<number>(
@@ -116,6 +122,21 @@ export function CaptureScreen({
     const aspect = slot ? slot.w / slot.h : boomerangAspect(boomerangFrame);
     const lookDef = lookFor(look);
     const showLookChips = looks.length > 1 && onLookChange !== undefined;
+    const compact = screen.w > screen.h && screen.h > 0 && screen.h <= COMPACT_MAX_HEIGHT;
+
+    // The side rails' widths include the notch inset, so they are measured rather than assumed.
+    useLayoutEffect(() => {
+        const container = containerRef.current?.getBoundingClientRect();
+        const left = leftRailRef.current?.getBoundingClientRect();
+        const right = rightRailRef.current?.getBoundingClientRect();
+
+        if (!compact || !container || !left || !right) {
+            return;
+        }
+
+        const next = { left: Math.round(left.right - container.left), right: Math.round(container.right - right.left) };
+        setRails((current) => (current.left === next.left && current.right === next.right ? current : next));
+    }, [compact, screen]);
 
     useLayoutEffect(() => {
         const element = containerRef.current;
@@ -142,11 +163,22 @@ export function CaptureScreen({
             return null;
         }
 
+        if (compact) {
+            if (rails.left === 0) {
+                return null;
+            }
+
+            const width = screen.w - rails.left - rails.right - RAIL_GAP * 2;
+            const safe: Rect = { x: rails.left + RAIL_GAP, y: RAIL_GAP, w: Math.max(120, width), h: screen.h - RAIL_GAP * 2 };
+
+            return layoutGuide(screen, videoSize, aspect, safe);
+        }
+
         const bottom = BOTTOM_BAR + (showLookChips ? LOOK_CHIPS_BAR : 0);
         const safe: Rect = { x: 16, y: TOP_BAR, w: screen.w - 32, h: Math.max(120, screen.h - TOP_BAR - bottom) };
 
         return layoutGuide(screen, videoSize, aspect, safe);
-    }, [aspect, screen, showLookChips, videoSize]);
+    }, [aspect, compact, rails, screen, showLookChips, videoSize]);
 
     const onVideoSize = useCallback((size: Size) => setVideoSize((current) => (current?.w === size.w && current?.h === size.h ? current : size)), []);
 
@@ -320,6 +352,52 @@ export function CaptureScreen({
 
     const previewImages = shotUrls.map((url, index) => (flight?.index === index ? null : url));
 
+    // The same controls sit in a top and bottom bar when upright, and in side rails when sideways.
+    const backButton = (
+        <IconButton aria-label="Back" variant="frosted" onClick={onBack} disabled={running}>
+            <ChevronLeft />
+        </IconButton>
+    );
+    const switchButton = camera.canSwitch ? (
+        <IconButton aria-label="Switch camera" variant="frosted" onClick={() => void camera.switchCamera()} disabled={running}>
+            <SwitchCamera />
+        </IconButton>
+    ) : (
+        <span className="size-12" />
+    );
+    const progress = (
+        <div className="frosted flex flex-col items-center gap-1.5 rounded-full px-5 py-2">
+            <p className="text-mist text-base leading-none whitespace-nowrap">{isBoomerang ? 'Boomerang' : `Photo ${shotNumber} of ${total}`}</p>
+            {total > 1 && (
+                <span className="flex gap-1.5" aria-hidden="true">
+                    {Array.from({ length: total }, (_, index) => (
+                        <span
+                            key={index}
+                            className={cn(
+                                'size-1.5 rounded-full transition-colors duration-300',
+                                shotUrls[index] ? 'bg-gold' : index === activeIndex && running ? 'bg-gold-light' : 'bg-mist/30',
+                            )}
+                        />
+                    ))}
+                </span>
+            )}
+        </div>
+    );
+    const errorMessage = captureError && (
+        <p role="alert" className="frosted text-mist rounded-full px-5 py-2 text-sm">
+            {captureError}
+        </p>
+    );
+    const hintText = <p className={cn('text-mist/85 text-center text-sm transition-opacity', running && 'opacity-0')}>{hint}</p>;
+    const shutter = (
+        <Shutter
+            disabled={running || camera.status !== 'ready'}
+            onPress={() => void run()}
+            label={isBoomerang ? 'Record the boomerang' : pending.length > 1 ? 'Take the photos' : 'Take the photo'}
+            progress={recording ? burstProgress : null}
+        />
+    );
+
     return (
         <div ref={containerRef} className="bg-navy absolute inset-0 overflow-hidden">
             <CameraVideo
@@ -342,35 +420,45 @@ export function CaptureScreen({
                 </div>
             )}
 
-            {/* Top bar */}
-            <div className="pt-safe px-safe absolute inset-x-0 top-0 flex items-center justify-between gap-3">
-                <IconButton aria-label="Back" variant="frosted" onClick={onBack} disabled={running}>
-                    <ChevronLeft />
-                </IconButton>
-                <div className="frosted flex flex-col items-center gap-1.5 rounded-full px-5 py-2">
-                    <p className="text-mist text-base leading-none">{isBoomerang ? 'Boomerang' : `Photo ${shotNumber} of ${total}`}</p>
-                    {total > 1 && (
-                        <span className="flex gap-1.5" aria-hidden="true">
-                            {Array.from({ length: total }, (_, index) => (
-                                <span
-                                    key={index}
-                                    className={cn(
-                                        'size-1.5 rounded-full transition-colors duration-300',
-                                        shotUrls[index] ? 'bg-gold' : index === activeIndex && running ? 'bg-gold-light' : 'bg-mist/30',
-                                    )}
-                                />
-                            ))}
-                        </span>
-                    )}
+            {compact ? (
+                <>
+                    {/* Left rail: back, the looks, switch camera. */}
+                    <div
+                        ref={leftRailRef}
+                        className="absolute inset-y-0 left-0 flex w-[calc(max(env(safe-area-inset-left),0.75rem)+7rem)] flex-col items-center gap-2 py-3 pl-[max(env(safe-area-inset-left),0.75rem)]"
+                    >
+                        {backButton}
+                        <div
+                            className={cn('min-h-0 w-full flex-1 transition-opacity', running && 'pointer-events-none opacity-0')}
+                            aria-hidden={running}
+                        >
+                            {showLookChips && <LookChips looks={looks} selected={look} onSelect={onLookChange!} orientation="vertical" />}
+                        </div>
+                        {switchButton}
+                    </div>
+
+                    {/* Right rail: progress, the shutter, what it will do. */}
+                    <div
+                        ref={rightRailRef}
+                        className="absolute inset-y-0 right-0 flex w-[calc(max(env(safe-area-inset-right),0.75rem)+7.5rem)] flex-col items-center justify-between gap-2 py-3 pr-[max(env(safe-area-inset-right),0.75rem)]"
+                    >
+                        {progress}
+                        <div className="flex flex-col items-center gap-2">
+                            {shutter}
+                            {hintText}
+                        </div>
+                        <p className="text-mist/70 text-xs">{camera.facing === 'user' ? 'Front camera' : 'Back camera'}</p>
+                    </div>
+
+                    {captureError && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-40">{errorMessage}</div>}
+                </>
+            ) : (
+                <div className="pt-safe px-safe absolute inset-x-0 top-0 flex items-center justify-between gap-3">
+                    {backButton}
+                    {progress}
+                    {switchButton}
                 </div>
-                {camera.canSwitch ? (
-                    <IconButton aria-label="Switch camera" variant="frosted" onClick={() => void camera.switchCamera()} disabled={running}>
-                        <SwitchCamera />
-                    </IconButton>
-                ) : (
-                    <span className="size-12" />
-                )}
-            </div>
+            )}
 
             {/* Pose prompt and countdown, centred on the guide */}
             {geometry && (
@@ -430,28 +518,24 @@ export function CaptureScreen({
             )}
 
             {/* Bottom: camera label, shutter, hint */}
-            <div className="pb-safe absolute inset-x-0 bottom-0 flex flex-col items-center gap-3">
-                {captureError && (
-                    <p role="alert" className="frosted text-mist rounded-full px-5 py-2 text-sm">
-                        {captureError}
+            {!compact && (
+                <div className="pb-safe absolute inset-x-0 bottom-0 flex flex-col items-center gap-3">
+                    {errorMessage}
+                    {showLookChips && (
+                        <div className={cn('w-full transition-opacity', running && 'pointer-events-none opacity-0')} aria-hidden={running}>
+                            <LookChips looks={looks} selected={look} onSelect={onLookChange!} />
+                        </div>
+                    )}
+                    {hintText}
+                    {shutter}
+                    <p className="frosted text-mist/80 rounded-full px-4 py-1.5 text-xs">
+                        {camera.facing === 'user' ? 'Front camera' : 'Back camera'}
                     </p>
-                )}
-                {showLookChips && (
-                    <div className={cn('w-full transition-opacity', running && 'pointer-events-none opacity-0')} aria-hidden={running}>
-                        <LookChips looks={looks} selected={look} onSelect={onLookChange!} />
-                    </div>
-                )}
-                <p className={cn('text-mist/85 text-sm transition-opacity', running && 'opacity-0')}>{hint}</p>
-                <Shutter
-                    disabled={running || camera.status !== 'ready'}
-                    onPress={() => void run()}
-                    label={isBoomerang ? 'Record the boomerang' : pending.length > 1 ? 'Take the photos' : 'Take the photo'}
-                    progress={recording ? burstProgress : null}
-                />
-                <p className="frosted text-mist/80 rounded-full px-4 py-1.5 text-xs">{camera.facing === 'user' ? 'Front camera' : 'Back camera'}</p>
-            </div>
+                </div>
+            )}
 
-            {layout && (
+            {/* The frame filling up as shots are taken (no room for it beside the rails when sideways). */}
+            {layout && !compact && (
                 <motion.div
                     ref={previewRef}
                     layoutId={framePreviewId(layout.slug)}

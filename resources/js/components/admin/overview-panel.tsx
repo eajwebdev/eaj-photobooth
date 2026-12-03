@@ -159,11 +159,18 @@ function DriveBackupSection({ backup, onLocked }: { backup: DriveBackup; onLocke
     );
 }
 
+interface OverviewPanelProps {
+    onLocked: () => void;
+    /** This device's booth name, kept in step with the header. */
+    station?: string | null;
+    onRenameStation?: () => void;
+}
+
 /** Live numbers for staff, and how each booth's uploads are doing. */
-export function OverviewPanel({ onLocked }: { onLocked: () => void }) {
+export function OverviewPanel({ onLocked, station, onRenameStation }: OverviewPanelProps) {
     const [stats, setStats] = useState<Stats | null>(null);
     const queue = useUploadQueue();
-    const thisStation = getStation();
+    const thisStation = station === undefined ? getStation() : station;
 
     useEffect(() => {
         let alive = true;
@@ -218,7 +225,31 @@ export function OverviewPanel({ onLocked }: { onLocked: () => void }) {
 
             <section className="flex flex-col gap-4">
                 <h2 className="font-display text-gold-light text-2xl italic">Booths</h2>
-                <div className="overflow-x-auto">
+
+                {/* Phones: one card per booth, nothing to scroll sideways. */}
+                <ul className="flex flex-col gap-3 sm:hidden">
+                    {(stats?.stations ?? []).map((row) => {
+                        const stale = row.last_seen ? Date.now() - new Date(row.last_seen).getTime() > STALE_MS : false;
+                        const behind = (row.waiting ?? 0) > 0 || (row.failed ?? 0) > 0;
+
+                        return (
+                            <li key={row.station} className="border-gold-light/20 flex flex-col gap-1 rounded-2xl border px-4 py-3 text-sm">
+                                <div className="flex items-baseline justify-between gap-3">
+                                    <p className="text-mist truncate text-base">{row.station}</p>
+                                    <p className="text-mist/70 shrink-0">{row.total === 1 ? '1 photo' : `${row.total} photos`}</p>
+                                </div>
+                                <p className={behind ? 'text-gold-light' : 'text-mist/70'}>
+                                    {row.waiting === undefined
+                                        ? 'Uploads not reported'
+                                        : `${row.waiting} waiting to upload${row.failed ? `, ${row.failed} could not upload` : ''}`}
+                                </p>
+                                <p className={stale ? 'text-[#f0b3aa]' : 'text-mist/60'}>Checked in {ago(row.last_seen ?? row.last_capture_at)}</p>
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                <div className="hidden overflow-x-auto sm:block">
                     <table className="w-full min-w-[34rem] text-left text-sm">
                         <thead className="text-mist/60">
                             <tr className="border-gold-light/20 border-b">
@@ -258,7 +289,14 @@ export function OverviewPanel({ onLocked }: { onLocked: () => void }) {
             </section>
 
             <section className="border-gold-light/20 flex flex-col gap-3 rounded-2xl border p-5">
-                <h2 className="font-display text-gold-light text-xl italic">This device{thisStation ? `: ${thisStation}` : ''}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <h2 className="font-display text-gold-light text-xl italic">This device{thisStation ? `: ${thisStation}` : ''}</h2>
+                    {onRenameStation && (
+                        <GhostButton type="button" onClick={onRenameStation} className="min-h-11 px-4 text-sm">
+                            {thisStation ? 'Rename this booth' : 'Name this booth'}
+                        </GhostButton>
+                    )}
+                </div>
                 <p className="text-mist/80 text-sm">
                     {queue.waiting === 0 && queue.failed === 0
                         ? 'Everything taken on this device has been uploaded.'

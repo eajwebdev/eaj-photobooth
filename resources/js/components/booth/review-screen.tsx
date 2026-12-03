@@ -208,7 +208,11 @@ export function ReviewScreen({
                 {composeError && (
                     <p role="alert" className="text-mist/80 mt-3 text-center text-sm">
                         The collage could not be finished.{' '}
-                        <button type="button" className="text-gold-light underline" onClick={() => void compose(textForCollage, lookForCollage)}>
+                        <button
+                            type="button"
+                            className="text-gold-light inline-flex min-h-11 items-center px-1 underline"
+                            onClick={() => void compose(textForCollage, lookForCollage)}
+                        >
                             Try again
                         </button>
                     </p>
@@ -312,19 +316,25 @@ export function ReviewScreen({
                                 </div>
                             </motion.div>
                         ) : (
-                            <motion.div
-                                key="actions"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                className="flex flex-col gap-3"
-                            >
-                                <GoldButton type="button" size="lg" onClick={() => void save()} disabled={saving || composeError}>
-                                    {saving ? 'Saving…' : 'Save collage'}
-                                </GoldButton>
-                                <GhostButton type="button" onClick={() => setConfirmingStartOver(true)} disabled={saving}>
+                            <motion.div key="actions" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex gap-3">
+                                <GhostButton
+                                    type="button"
+                                    className="short:min-h-12 shrink-0 px-5"
+                                    onClick={() => setConfirmingStartOver(true)}
+                                    disabled={saving}
+                                >
+                                    <RotateCcw className="size-4" strokeWidth={1.75} aria-hidden="true" />
                                     Start over
                                 </GhostButton>
+                                <GoldButton
+                                    type="button"
+                                    size="lg"
+                                    className="short:min-h-12 short:text-base flex-1 px-6"
+                                    onClick={() => void save()}
+                                    disabled={saving || composeError}
+                                >
+                                    {saving ? 'Saving…' : 'Save collage'}
+                                </GoldButton>
                             </motion.div>
                         )}
                     </AnimatePresence>

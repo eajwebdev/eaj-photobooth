@@ -24,12 +24,16 @@ export function CodeGate({ onSubmit, rejected, checking }: CodeGateProps) {
     };
 
     return (
-        <form onSubmit={submit} className="mx-auto flex min-h-[70dvh] max-w-sm flex-col items-center justify-center gap-6 text-center">
-            <div className="w-20">
+        <form
+            onSubmit={submit}
+            className="short:min-h-0 short:gap-4 mx-auto flex min-h-[70dvh] max-w-sm flex-col items-center justify-center gap-6 text-center"
+        >
+            {/* Sideways on a phone the keyboard takes half the screen: the field comes first, the decoration goes. */}
+            <div className="short:hidden w-20">
                 <Monogram />
             </div>
-            <h1 className="font-display text-gold-light text-4xl italic">Wedding photos</h1>
-            <GoldOrnament width="w-10" />
+            <h1 className="font-display text-gold-light short:text-3xl text-4xl italic">Wedding photos</h1>
+            <GoldOrnament width="w-10" className="short:hidden" />
             <label htmlFor={inputId} className="text-mist/80">
                 Enter the wedding code from your invitation or table card.
             </label>

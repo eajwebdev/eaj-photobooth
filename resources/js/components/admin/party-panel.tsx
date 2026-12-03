@@ -32,7 +32,8 @@ interface MosaicStatus {
     revealed_at: string | null;
 }
 
-const inputClass = 'border-gold-light/30 bg-navy text-mist focus:border-gold h-11 rounded-xl border px-3 text-sm focus:outline-none';
+// 16px text, so iPhones and iPads do not zoom in when a field is tapped.
+const inputClass = 'border-gold-light/30 bg-navy text-mist focus:border-gold h-11 rounded-xl border px-3 text-base focus:outline-none';
 
 function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
     return (
@@ -109,9 +110,13 @@ function ChallengesEditor({ onError }: { onError: (caught: unknown) => void }) {
 
     return (
         <div className="flex flex-col gap-3">
+            {/* Phones: the title gets a full row, with its count, switch and delete underneath. */}
             <ul className="flex flex-col gap-2">
                 {challenges.map((challenge) => (
-                    <li key={challenge.id} className="flex flex-wrap items-center gap-3">
+                    <li
+                        key={challenge.id}
+                        className="border-gold-light/10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
+                    >
                         <input
                             aria-label="Challenge"
                             defaultValue={challenge.title}
@@ -119,9 +124,9 @@ function ChallengesEditor({ onError }: { onError: (caught: unknown) => void }) {
                             onBlur={(event) =>
                                 event.target.value.trim() !== challenge.title && void save(challenge, { title: event.target.value.trim() })
                             }
-                            className={cn(inputClass, 'min-w-0 flex-1')}
+                            className={cn(inputClass, 'w-full min-w-0 sm:w-auto sm:flex-1')}
                         />
-                        <span className="text-mist/60 w-20 text-sm">{challenge.captures_count} photos</span>
+                        <span className="text-mist/60 flex-1 text-sm sm:w-20 sm:flex-none">{challenge.captures_count} photos</span>
                         <div className="w-36">
                             <Toggle
                                 label={challenge.is_active ? 'Shown' : 'Hidden'}

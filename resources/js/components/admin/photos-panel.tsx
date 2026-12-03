@@ -3,7 +3,7 @@ import { ApiError } from '@/lib/api';
 import type { CaptureData } from '@/lib/captures';
 import { pinFetch } from '@/lib/pin-api';
 import { cn } from '@/lib/utils';
-import { Crown, Eye, EyeOff, Repeat, Trash2 } from 'lucide-react';
+import { Crown, Eye, EyeOff, Repeat, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 interface AdminCapture extends CaptureData {
@@ -28,7 +28,8 @@ interface Filters {
 
 const NO_FILTERS: Filters = { type: '', hidden: '', station: '', album: '', q: '' };
 
-const selectClass = 'border-gold-light/30 bg-navy text-mist focus:border-gold h-11 rounded-full border px-4 text-sm focus:outline-none';
+// 16px text, so iPhones and iPads do not zoom in when a filter is tapped.
+const selectClass = 'border-gold-light/30 bg-navy text-mist focus:border-gold h-11 rounded-full border px-3.5 text-base focus:outline-none';
 
 /** Every capture for staff: filter, hide or show instantly, mark favourites, delete. */
 export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
@@ -88,30 +89,29 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap gap-2">
-                <select
-                    aria-label="Type"
-                    className={selectClass}
-                    value={filters.type}
-                    onChange={(event) => setFilter({ type: event.target.value as Filters['type'] })}
-                >
-                    <option value="">Collages and boomerangs</option>
-                    <option value="collage">Collages</option>
-                    <option value="boomerang">Boomerangs</option>
-                </select>
-                <select
-                    aria-label="Visibility"
-                    className={selectClass}
-                    value={filters.hidden}
-                    onChange={(event) => setFilter({ hidden: event.target.value as Filters['hidden'] })}
-                >
-                    <option value="">Shown and hidden</option>
-                    <option value="0">Shown in the gallery</option>
-                    <option value="1">Hidden</option>
-                </select>
+            {/* Phones: the name search on its own row, the rest two to a row. Wider screens: one wrapping row. */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <label className="relative col-span-2 block sm:w-56">
+                    <span className="sr-only">Guest name</span>
+                    <Search className="text-gold-light/70 pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" aria-hidden="true" />
+                    <input
+                        type="search"
+                        placeholder="Guest name"
+                        value={filters.q}
+                        onChange={(event) => setFilter({ q: event.target.value })}
+                        className={cn(selectClass, 'w-full pl-10')}
+                    />
+                </label>
+                <input
+                    aria-label="Album code"
+                    placeholder="Album code"
+                    value={filters.album}
+                    onChange={(event) => setFilter({ album: event.target.value })}
+                    className={cn(selectClass, 'w-full min-w-0 uppercase placeholder:normal-case sm:w-36')}
+                />
                 <select
                     aria-label="Booth"
-                    className={selectClass}
+                    className={cn(selectClass, 'w-full min-w-0 sm:w-auto')}
                     value={filters.station}
                     onChange={(event) => setFilter({ station: event.target.value })}
                 >
@@ -122,20 +122,26 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
                         </option>
                     ))}
                 </select>
-                <input
-                    aria-label="Album code"
-                    placeholder="Album code"
-                    value={filters.album}
-                    onChange={(event) => setFilter({ album: event.target.value })}
-                    className={cn(selectClass, 'w-36 uppercase placeholder:normal-case')}
-                />
-                <input
-                    aria-label="Guest name"
-                    placeholder="Guest name"
-                    value={filters.q}
-                    onChange={(event) => setFilter({ q: event.target.value })}
-                    className={cn(selectClass, 'w-44')}
-                />
+                <select
+                    aria-label="Type"
+                    className={cn(selectClass, 'w-full min-w-0 sm:w-auto')}
+                    value={filters.type}
+                    onChange={(event) => setFilter({ type: event.target.value as Filters['type'] })}
+                >
+                    <option value="">All types</option>
+                    <option value="collage">Collages</option>
+                    <option value="boomerang">Boomerangs</option>
+                </select>
+                <select
+                    aria-label="Visibility"
+                    className={cn(selectClass, 'w-full min-w-0 sm:w-auto')}
+                    value={filters.hidden}
+                    onChange={(event) => setFilter({ hidden: event.target.value as Filters['hidden'] })}
+                >
+                    <option value="">Shown &amp; hidden</option>
+                    <option value="0">Shown</option>
+                    <option value="1">Hidden</option>
+                </select>
             </div>
 
             {error && (
@@ -170,11 +176,11 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
                                 {capture.album ? `, ${capture.album}` : ''}
                             </p>
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex gap-1.5">
                             <button
                                 type="button"
                                 onClick={() => void update(capture, { is_hidden: !capture.is_hidden })}
-                                className="border-gold-light/30 text-mist hover:border-gold-light/60 inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border text-xs"
+                                className="border-gold-light/30 text-mist hover:border-gold-light/60 inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border text-xs"
                             >
                                 {capture.is_hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
                                 {capture.is_hidden ? 'Show' : 'Hide'}
@@ -185,7 +191,7 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
                                 aria-pressed={capture.is_couple_favourite}
                                 onClick={() => void update(capture, { is_couple_favourite: !capture.is_couple_favourite })}
                                 className={cn(
-                                    'inline-flex size-10 items-center justify-center rounded-full border',
+                                    'inline-flex size-11 shrink-0 items-center justify-center rounded-full border',
                                     capture.is_couple_favourite ? 'border-gold bg-gold/20 text-gold-light' : 'border-gold-light/30 text-mist/70',
                                 )}
                             >
@@ -195,7 +201,7 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
                                 type="button"
                                 aria-label="Delete"
                                 onClick={() => setConfirmDelete(capture.uuid)}
-                                className="border-gold-light/30 text-mist/70 inline-flex size-10 items-center justify-center rounded-full border hover:text-[#f0b3aa]"
+                                className="border-gold-light/30 text-mist/70 inline-flex size-11 shrink-0 items-center justify-center rounded-full border hover:text-[#f0b3aa]"
                             >
                                 <Trash2 className="size-4" />
                             </button>
@@ -208,12 +214,12 @@ export function PhotosPanel({ onLocked }: { onLocked: () => void }) {
                             >
                                 <p className="text-mist">Delete it for good? This removes the files too. Hiding keeps a copy.</p>
                                 <div className="flex gap-2">
-                                    <button type="button" className="text-mist/80 min-h-10 flex-1 underline" onClick={() => setConfirmDelete(null)}>
+                                    <button type="button" className="text-mist/80 min-h-11 flex-1 underline" onClick={() => setConfirmDelete(null)}>
                                         Keep
                                     </button>
                                     <button
                                         type="button"
-                                        className="min-h-10 flex-1 rounded-full bg-[#b9473b] text-white"
+                                        className="min-h-11 flex-1 rounded-full bg-[#b9473b] text-white"
                                         onClick={() => void remove(capture)}
                                     >
                                         Delete

@@ -114,7 +114,7 @@ export default function Welcome({ recent }: WelcomeProps) {
 
             <main
                 onClick={startBooth}
-                className="relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-[clamp(1.25rem,3.2dvh,2.75rem)] text-center"
+                className="short:flex-row short:gap-[clamp(1.5rem,5vw,4rem)] relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-[clamp(1.25rem,3.2dvh,2.75rem)] text-center"
             >
                 <div
                     {...staffPress}
@@ -122,24 +122,31 @@ export default function Welcome({ recent }: WelcomeProps) {
                         event.stopPropagation();
                         startBooth();
                     }}
-                    className="w-[min(46vw,26dvh)] max-w-[300px] touch-none"
+                    className="short:w-[min(18vw,34dvh)] w-[min(46vw,26dvh)] max-w-[300px] shrink-0 touch-none"
                 >
                     <Monogram draw={!introPlayed} onDrawn={finishIntro} />
                 </div>
 
+                {/* Sideways on a phone: names on one side, the date and the button on the other, so nothing falls off the screen. */}
                 <motion.div
-                    className="flex flex-col items-center gap-[clamp(1.25rem,3.2dvh,2.75rem)]"
+                    className="short:grid short:grid-cols-[auto_auto] short:items-center short:gap-x-[clamp(1.5rem,5vw,4rem)] short:gap-y-4 flex flex-col items-center gap-[clamp(1.25rem,3.2dvh,2.75rem)]"
                     animate={{ opacity: attract ? 0 : 1 }}
                     transition={{ duration: attract ? 1.2 : 0.25 }}
                 >
                     {introDone && (
                         <>
-                            <motion.div className="flex flex-col items-center" {...fadeUp(0)}>
+                            <motion.div className="short:row-span-2 flex flex-col items-center" {...fadeUp(0)}>
                                 <p className="font-display text-gold-light/90 text-[clamp(1.05rem,2.4dvh,1.6rem)] italic">The wedding of</p>
                                 <h1 className="font-display text-mist mt-[clamp(0.5rem,1.4dvh,1.25rem)] flex flex-col items-center leading-[1.08] italic">
-                                    <span className="text-[clamp(2.4rem,min(11vw,7.2dvh),6.5rem)]">{photobooth.couple.groom}</span>
-                                    <span className="text-gold my-[0.08em] text-[clamp(1.6rem,min(7vw,4.4dvh),3.75rem)] not-italic">&amp;</span>
-                                    <span className="text-[clamp(2.4rem,min(11vw,7.2dvh),6.5rem)]">{photobooth.couple.bride}</span>
+                                    <span className="short:text-[clamp(1.9rem,min(5.4vw,11dvh),3.5rem)] text-[clamp(2.4rem,min(11vw,7.2dvh),6.5rem)]">
+                                        {photobooth.couple.groom}
+                                    </span>
+                                    <span className="text-gold short:text-[clamp(1.3rem,7dvh,2.25rem)] my-[0.08em] text-[clamp(1.6rem,min(7vw,4.4dvh),3.75rem)] not-italic">
+                                        &amp;
+                                    </span>
+                                    <span className="short:text-[clamp(1.9rem,min(5.4vw,11dvh),3.5rem)] text-[clamp(2.4rem,min(11vw,7.2dvh),6.5rem)]">
+                                        {photobooth.couple.bride}
+                                    </span>
                                 </h1>
                             </motion.div>
 
@@ -153,9 +160,10 @@ export default function Welcome({ recent }: WelcomeProps) {
                                 </motion.div>
                             )}
 
-                            <motion.div className="flex flex-col items-center gap-2" {...fadeUp(0.6)}>
+                            <motion.div className="short:self-start flex flex-col items-center gap-2" {...fadeUp(0.6)}>
                                 <GoldButton
                                     size="lg"
+                                    className="short:min-h-14 short:px-9"
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         startBooth();

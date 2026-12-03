@@ -8,6 +8,7 @@ import { brandFrom } from '@/lib/brand';
 import { lookFor } from '@/lib/looks';
 import type { LookSlug, SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 interface BoomerangReviewProps {
@@ -191,7 +192,11 @@ export function BoomerangReview({
                                 </p>
                                 {buildError ? (
                                     frames && (
-                                        <button type="button" className="text-gold-light text-sm underline" onClick={() => setBuildError(false)}>
+                                        <button
+                                            type="button"
+                                            className="text-gold-light min-h-11 text-sm underline"
+                                            onClick={() => setBuildError(false)}
+                                        >
                                             Try again
                                         </button>
                                     )
@@ -228,13 +233,20 @@ export function BoomerangReview({
                 )}
 
                 {/* The main actions stay under the thumb on phones while the guest scrolls the details. */}
-                <div className="from-navy via-navy/95 sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col gap-3 bg-gradient-to-t to-transparent px-4 pt-6 pb-3">
-                    <GoldButton type="button" size="lg" disabled={!clipIsCurrent || saving} onClick={() => clip && void onSave(clip)}>
-                        {saving ? 'Saving…' : clipIsCurrent ? 'Save boomerang' : 'Making your boomerang…'}
-                    </GoldButton>
-                    <GhostButton type="button" onClick={onTryAgain} disabled={saving}>
+                <div className="from-navy via-navy/95 sticky bottom-0 z-10 -mx-4 mt-auto flex gap-3 bg-gradient-to-t to-transparent px-4 pt-6 pb-3">
+                    <GhostButton type="button" className="short:min-h-12 shrink-0 px-5" onClick={onTryAgain} disabled={saving}>
+                        <RotateCcw className="size-4" strokeWidth={1.75} aria-hidden="true" />
                         Record again
                     </GhostButton>
+                    <GoldButton
+                        type="button"
+                        size="lg"
+                        className="short:min-h-12 short:text-base flex-1 px-6"
+                        disabled={!clipIsCurrent || saving}
+                        onClick={() => clip && void onSave(clip)}
+                    >
+                        {saving ? 'Saving…' : clipIsCurrent ? 'Save boomerang' : 'Making it…'}
+                    </GoldButton>
                 </div>
             </div>
         </div>

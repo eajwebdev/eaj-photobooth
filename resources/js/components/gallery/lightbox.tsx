@@ -124,16 +124,26 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
             role="dialog"
             aria-modal="true"
             aria-label={capture.guest_name ? `Photo from ${capture.guest_name}` : 'Photo'}
-            className="bg-navy fixed inset-0 z-50 flex flex-col"
+            // Sideways on a phone: the photo takes the left, the caption and buttons a column on the right.
+            className="bg-navy short:grid short:grid-cols-[minmax(0,1fr)_18rem] short:grid-rows-[auto_minmax(0,1fr)] fixed inset-0 z-50 flex flex-col"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.25 }}
         >
-            <div className="pt-safe px-safe flex items-center justify-between gap-3">
-                <span className="text-mist/70 min-w-12 text-sm" aria-live="polite">
-                    {index + 1} of {items.length}
-                </span>
+            <div className="pt-safe px-safe short:col-start-2 short:row-start-1 short:pl-2 flex items-center justify-between gap-3">
+                {/* On phones, buttons as well as swiping (the side arrows show from tablet size up). */}
+                <div className="flex items-center gap-1">
+                    <IconButton aria-label="Previous photo" onClick={() => go(-1)} disabled={index === 0} className="sm:hidden">
+                        <ChevronLeft />
+                    </IconButton>
+                    <span className="text-mist/70 min-w-12 text-center text-sm whitespace-nowrap sm:text-left" aria-live="polite">
+                        {index + 1} of {items.length}
+                    </span>
+                    <IconButton aria-label="Next photo" onClick={() => go(1)} disabled={index >= items.length - 1} className="sm:hidden">
+                        <ChevronRight />
+                    </IconButton>
+                </div>
                 <IconButton ref={closeRef} aria-label="Close" variant="frosted" onClick={onClose}>
                     <X />
                 </IconButton>
@@ -141,7 +151,7 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
 
             {/* Grows out of the tapped tile. */}
             <motion.div
-                className="relative min-h-0 flex-1 px-2 py-3 sm:px-16"
+                className="short:col-start-1 short:row-span-2 short:row-start-1 relative min-h-0 flex-1 px-2 py-3 sm:px-16"
                 initial={reduceMotion || !origin ? false : origin}
                 animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
                 transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
@@ -192,29 +202,38 @@ export function Lightbox({ items, index, onMove, onClose, onNearEnd, showAlbumLi
                 </IconButton>
             </motion.div>
 
-            <div className="pb-safe px-safe flex flex-col items-center gap-3 pt-1 text-center">
+            <div className="pb-safe px-safe short:col-start-2 short:row-start-2 short:justify-center short:overflow-y-auto short:pl-2 flex flex-col items-center gap-3 pt-1 text-center">
                 {(capture.guest_name || capture.message) && (
                     <div className="flex max-w-xl flex-col gap-1">
                         {capture.message && <p className="font-display text-mist line-clamp-3 text-lg leading-snug italic">“{capture.message}”</p>}
                         {capture.guest_name && <p className="text-gold-light text-sm">— {capture.guest_name}</p>}
                     </div>
                 )}
-                <div className="flex w-full max-w-lg flex-wrap items-center justify-center gap-2">
-                    <GoldButton asChild>
+                {/* Phones: one row, Download wide and the rest as round icon buttons. Wider screens: labelled buttons. */}
+                <div className="flex w-full max-w-lg items-center justify-center gap-2 pb-1 sm:flex-wrap">
+                    <GoldButton asChild className="short:w-full max-sm:flex-1">
                         <a href={capture.urls.download} download={fileName}>
-                            <Download className="size-5" strokeWidth={1.75} /> Download
+                            <Download className="size-5" strokeWidth={1.75} aria-hidden="true" /> Download
                         </a>
                     </GoldButton>
                     {hearts && <HeartButton uuid={capture.uuid} count={capture.hearts_count ?? 0} variant="large" />}
                     {canShareFiles && (
-                        <GhostButton type="button" onClick={() => void share()} disabled={shareState === 'busy'}>
-                            <Share className="size-5" strokeWidth={1.5} /> Share
+                        <GhostButton
+                            type="button"
+                            aria-label="Share"
+                            onClick={() => void share()}
+                            disabled={shareState === 'busy'}
+                            className="short:size-12 short:shrink-0 short:px-0 max-sm:size-12 max-sm:shrink-0 max-sm:px-0"
+                        >
+                            <Share className="size-5" strokeWidth={1.5} aria-hidden="true" />
+                            <span className="short:sr-only max-sm:sr-only">Share</span>
                         </GhostButton>
                     )}
                     {showAlbumLink && capture.album && (
-                        <GhostButton asChild>
-                            <Link href={`/a/${capture.album}`}>
-                                <Images className="size-5" strokeWidth={1.5} /> View album
+                        <GhostButton asChild className="short:size-12 short:shrink-0 short:px-0 max-sm:size-12 max-sm:shrink-0 max-sm:px-0">
+                            <Link href={`/a/${capture.album}`} aria-label="View album">
+                                <Images className="size-5" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="short:sr-only max-sm:sr-only">View album</span>
                             </Link>
                         </GhostButton>
                     )}
