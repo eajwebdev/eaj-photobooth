@@ -159,6 +159,18 @@ export async function captureShot({ video, track, aspect, mirror, preferFullReso
     return encodeRegion(video, centerCrop(videoSize, aspect), mirror);
 }
 
+/**
+ * Captures one raw shot from the live backdrop picture (guests in front of a
+ * virtual backdrop), cropped to the guide like a normal shot.
+ */
+export function captureCanvas(canvas: HTMLCanvasElement, aspect: number, mirror: boolean): Promise<Blob> {
+    if (!canvas.width || !canvas.height) {
+        return Promise.reject(new Error('The backdrop is not ready yet.'));
+    }
+
+    return encodeRegion(canvas, centerCrop({ w: canvas.width, h: canvas.height }, aspect), mirror);
+}
+
 /** Turns a photo picked from the phone's own camera app into a raw shot for a slot. */
 export async function shotFromFile(file: Blob, aspect: number): Promise<Blob> {
     const bitmap = await createImageBitmap(file);

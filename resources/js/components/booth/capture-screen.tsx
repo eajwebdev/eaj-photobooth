@@ -1,3 +1,4 @@
+import { BackdropButton, BackdropPanel } from '@/components/booth/backdrop-picker';
 import { useBoothCamera } from '@/components/booth/camera-context';
 import { CameraVideo } from '@/components/booth/camera-video';
 import { framePreviewId } from '@/components/booth/frame-picker';
@@ -5,7 +6,10 @@ import { LayoutPreview } from '@/components/booth/layout-preview';
 import { LookChips } from '@/components/booth/look-strip';
 import { GhostButton } from '@/components/chapel/gold-button';
 import { IconButton } from '@/components/chapel/icon-button';
+import { useBackdrop } from '@/hooks/use-backdrop';
 import { unlockAudio } from '@/lib/audio';
+import type { BackdropSlug } from '@/lib/backdrops';
+import { captureCanvas } from '@/lib/capture';
 import { BOOMERANG_FRAME, boomerangAspect, BURST_MS, captureBurst, type BoomerangFrame } from '@/lib/boomerang';
 import { layoutGuide, type Rect, type Size } from '@/lib/capture-geometry';
 import { tick } from '@/lib/haptics';
@@ -115,6 +119,30 @@ export function CaptureScreen({
     const [captureError, setCaptureError] = useState<string | null>(null);
     const [recording, setRecording] = useState(false);
     const [burstProgress, setBurstProgress] = useState(0);
+    const [backdrop, setBackdrop] = useState<BackdropSlug | null>(null);
+    const [backdropsOpen, setBackdropsOpen] = useState(false);
+    const backdropsEnabled = photobooth.modules.backdrops === true;
+    const { canvasRef: backdropRef, status: backdropStatus } = useBackdrop(videoRef, backdropsEnabled ? backdrop : null, camera.facing === 'user');
+    const backdropLive = backdrop !== null && backdropStatus === 'ready';
+    // Read at the moment of the shot: the backdrop may switch off during a countdown on a slow phone.
+    const backdropLiveRef = useRef(backdropLive);
+    backdropLiveRef.current = backdropLive;
+
+    // Too slow or unsupported: back to the real room, and the panel explains why.
+    useEffect(() => {
+        if (backdropStatus === 'slow' || backdropStatus === 'error') {
+            setBackdrop(null);
+            setBackdropsOpen(true);
+        }
+    }, [backdropStatus]);
+
+    const [backdropNotice, setBackdropNotice] = useState<typeof backdropStatus>('off');
+
+    useEffect(() => {
+        if (backdropStatus !== 'off') {
+            setBackdropNotice(backdropStatus);
+        }
+    }, [backdropStatus]);
 
     const isBoomerang = layout === null;
     const total = layout?.shots ?? 1;
@@ -205,7 +233,8 @@ export function CaptureScreen({
         setBurstProgress(0);
 
         try {
-            const frames = await captureBurst(video, camera.facing === 'user', setBurstProgress, boomerangFrame);
+            const source = backdropLiveRef.current && backdropRef.current ? backdropRef.current : video;
+            const frames = await captureBurst(source, camera.facing === 'user', setBurstProgress, boomerangFrame);
             onBurst?.(frames, camera.facing === 'user' ? 'front' : 'back');
 
             return true;
@@ -240,7 +269,11 @@ export function CaptureScreen({
         let blob: Blob;
 
         try {
-            blob = await camera.capture(video, layout.slots[index].w / layout.slots[index].h);
+            const slotAspect = layout.slots[index].w / layout.slots[index].h;
+            blob =
+                backdropLiveRef.current && backdropRef.current
+                    ? await captureCanvas(backdropRef.current, slotAspect, camera.facing === 'user')
+                    : await camera.capture(video, slotAspect);
         } catch {
             setFrontFlash(false);
             setCaptureError('That photo did not work. Tap the button to try again.');
@@ -365,6 +398,25 @@ export function CaptureScreen({
     ) : (
         <span className="size-12" />
     );
+    const backdropButton = backdropsEnabled ? (
+        <BackdropButton
+            open={backdropsOpen}
+            active={backdrop !== null}
+            disabled={running || camera.status !== 'ready'}
+            onToggle={() => setBackdropsOpen((open) => !open)}
+        />
+    ) : null;
+    const backdropPanel = backdropsEnabled ? (
+        <BackdropPanel
+            open={backdropsOpen && !running}
+            selected={backdrop}
+            status={backdropNotice}
+            onSelect={(slug) => {
+                setBackdropNotice('off');
+                setBackdrop(slug);
+            }}
+        />
+    ) : null;
     const progress = (
         <div className="frosted flex flex-col items-center gap-1.5 rounded-full px-5 py-2">
             <p className="text-mist text-base leading-none whitespace-nowrap">{isBoomerang ? 'Boomerang' : `Photo ${shotNumber} of ${total}`}</p>
@@ -407,6 +459,8 @@ export function CaptureScreen({
                 look={lookDef}
                 rect={geometry?.video ?? null}
                 onVideoSize={onVideoSize}
+                backdropRef={backdropsEnabled ? backdropRef : undefined}
+                showBackdrop={backdropLive}
                 className="absolute inset-0"
             />
 
@@ -434,6 +488,7 @@ export function CaptureScreen({
                         >
                             {showLookChips && <LookChips looks={looks} selected={look} onSelect={onLookChange!} orientation="vertical" />}
                         </div>
+                        {backdropButton}
                         {switchButton}
                     </div>
 
@@ -451,13 +506,31 @@ export function CaptureScreen({
                     </div>
 
                     {captureError && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-40">{errorMessage}</div>}
+
+                    {geometry && (
+                        <div className="absolute z-10 flex justify-center" style={{ left: geometry.guide.x, top: geometry.guide.y + 8, width: geometry.guide.w }}>
+                            {backdropPanel}
+                        </div>
+                    )}
                 </>
             ) : (
-                <div className="pt-safe px-safe absolute inset-x-0 top-0 flex items-center justify-between gap-3">
-                    {backButton}
-                    {progress}
-                    {switchButton}
-                </div>
+                <>
+                    <div className="pt-safe px-safe absolute inset-x-0 top-0 flex items-center justify-between gap-3">
+                        {backButton}
+                        {progress}
+                        {backdropButton ? (
+                            <div className="flex gap-2">
+                                {backdropButton}
+                                {switchButton}
+                            </div>
+                        ) : (
+                            switchButton
+                        )}
+                    </div>
+                    <div className="absolute inset-x-0 top-[calc(max(env(safe-area-inset-top),0.75rem)+4.25rem)] z-10 flex justify-center px-4">
+                        {backdropPanel}
+                    </div>
+                </>
             )}
 
             {/* Pose prompt and countdown, centred on the guide */}

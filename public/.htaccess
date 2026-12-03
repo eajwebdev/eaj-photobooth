@@ -20,6 +20,15 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
+# The backdrop engine (.wasm, ~14 MB) shrinks to ~4 MB compressed, which
+# matters when a whole room of guests opens backdrops at once.
+<IfModule mod_mime.c>
+    AddType application/wasm .wasm
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/wasm application/javascript text/javascript text/css application/json
+</IfModule>
+
 # Photos, boomerangs and thumbnails never change once saved (every file has a
 # unique name), so phones may keep them for a year instead of re-downloading.
 <IfModule mod_headers.c>
