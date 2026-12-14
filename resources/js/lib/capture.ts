@@ -4,6 +4,10 @@ import { centerCrop, fitWithin, type Rect, type Size } from '@/lib/capture-geome
 export const RAW_MAX_LONG_SIDE = 1600;
 export const RAW_JPEG_QUALITY = 0.85;
 
+/** DSLR shots keep more detail; still well under the server's 6 MB limit per shot. */
+const DSLR_MAX_LONG_SIDE = 2400;
+const DSLR_JPEG_QUALITY = 0.9;
+
 const TAKE_PHOTO_TIMEOUT_MS = 1500;
 
 interface ImageCaptureLike {
@@ -61,8 +65,14 @@ function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
 }
 
 /** Draws `region` of `source` into a new JPEG, mirrored for the front camera. */
-async function encodeRegion(source: CanvasImageSource, region: Rect, mirror: boolean): Promise<Blob> {
-    const out = fitWithin(region, RAW_MAX_LONG_SIDE);
+async function encodeRegion(
+    source: CanvasImageSource,
+    region: Rect,
+    mirror: boolean,
+    maxLongSide = RAW_MAX_LONG_SIDE,
+    quality = RAW_JPEG_QUALITY,
+): Promise<Blob> {
+    const out = fitWithin(region, maxLongSide);
     const canvas = document.createElement('canvas');
     canvas.width = out.w;
     canvas.height = out.h;
@@ -82,7 +92,7 @@ async function encodeRegion(source: CanvasImageSource, region: Rect, mirror: boo
     context.drawImage(source, region.x, region.y, region.w, region.h, 0, 0, out.w, out.h);
 
     try {
-        return await canvasToJpeg(canvas, RAW_JPEG_QUALITY);
+        return await canvasToJpeg(canvas, quality);
     } finally {
         canvas.width = 0;
         canvas.height = 0;
@@ -169,6 +179,23 @@ export function captureCanvas(canvas: HTMLCanvasElement, aspect: number, mirror:
     }
 
     return encodeRegion(canvas, centerCrop({ w: canvas.width, h: canvas.height }, aspect), mirror);
+}
+
+/**
+ * Turns the DSLR's own photo into a raw shot: first the part its live view
+ * showed, then the slot. Not mirrored, so writing on clothes reads correctly.
+ */
+export async function shotFromDslr(photo: Blob, preview: Size, aspect: number): Promise<Blob> {
+    const bitmap = await createImageBitmap(photo);
+
+    try {
+        const visible = centerCrop({ w: bitmap.width, h: bitmap.height }, preview.w / preview.h);
+        const slot = centerCrop(visible, aspect);
+
+        return await encodeRegion(bitmap, { ...slot, x: visible.x + slot.x, y: visible.y + slot.y }, false, DSLR_MAX_LONG_SIDE, DSLR_JPEG_QUALITY);
+    } finally {
+        bitmap.close();
+    }
 }
 
 /** Turns a photo picked from the phone's own camera app into a raw shot for a slot. */

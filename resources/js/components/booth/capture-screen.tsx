@@ -10,6 +10,7 @@ import { useBackdrop } from '@/hooks/use-backdrop';
 import { unlockAudio } from '@/lib/audio';
 import type { BackdropSlug } from '@/lib/backdrops';
 import { captureCanvas } from '@/lib/capture';
+import { DslrError } from '@/lib/dslr';
 import { BOOMERANG_FRAME, boomerangAspect, BURST_MS, captureBurst, type BoomerangFrame } from '@/lib/boomerang';
 import { layoutGuide, type Rect, type Size } from '@/lib/capture-geometry';
 import { tick } from '@/lib/haptics';
@@ -121,7 +122,10 @@ export function CaptureScreen({
     const [burstProgress, setBurstProgress] = useState(0);
     const [backdrop, setBackdrop] = useState<BackdropSlug | null>(null);
     const [backdropsOpen, setBackdropsOpen] = useState(false);
-    const backdropsEnabled = photobooth.modules.backdrops === true;
+    const usingDslr = camera.source === 'dslr';
+    const [waitingForPhoto, setWaitingForPhoto] = useState(false);
+    // Backdrops are cut from the live picture, which would throw away the DSLR's own photo and flash.
+    const backdropsEnabled = photobooth.modules.backdrops === true && !usingDslr;
     const { canvasRef: backdropRef, status: backdropStatus } = useBackdrop(videoRef, backdropsEnabled ? backdrop : null, camera.facing === 'user');
     const backdropLive = backdrop !== null && backdropStatus === 'ready';
     // Read at the moment of the shot: the backdrop may switch off during a countdown on a slow phone.
@@ -258,7 +262,8 @@ export function CaptureScreen({
             return recordBurst(video);
         }
 
-        const flashOn = camera.facing === 'user' && photobooth.front_flash_enabled;
+        // A DSLR lights the room with its own flash, so the white screen stays off.
+        const flashOn = !usingDslr && camera.facing === 'user' && photobooth.front_flash_enabled;
         const flashStarted = performance.now();
 
         if (flashOn) {
@@ -269,16 +274,19 @@ export function CaptureScreen({
         let blob: Blob;
 
         try {
+            setWaitingForPhoto(usingDslr);
             const slotAspect = layout.slots[index].w / layout.slots[index].h;
             blob =
                 backdropLiveRef.current && backdropRef.current
                     ? await captureCanvas(backdropRef.current, slotAspect, camera.facing === 'user')
                     : await camera.capture(video, slotAspect);
-        } catch {
+        } catch (caught) {
             setFrontFlash(false);
-            setCaptureError('That photo did not work. Tap the button to try again.');
+            setCaptureError(caught instanceof DslrError ? caught.message : 'That photo did not work. Tap the button to try again.');
 
             return false;
+        } finally {
+            setWaitingForPhoto(false);
         }
 
         if (flashOn) {
@@ -441,6 +449,7 @@ export function CaptureScreen({
         </p>
     );
     const hintText = <p className={cn('text-mist/85 text-center text-sm transition-opacity', running && 'opacity-0')}>{hint}</p>;
+    const cameraLabel = usingDslr ? 'DSLR camera' : camera.facing === 'user' ? 'Front camera' : 'Back camera';
     const shutter = (
         <Shutter
             disabled={running || camera.status !== 'ready'}
@@ -502,7 +511,7 @@ export function CaptureScreen({
                             {shutter}
                             {hintText}
                         </div>
-                        <p className="text-mist/70 text-xs">{camera.facing === 'user' ? 'Front camera' : 'Back camera'}</p>
+                        <p className="text-mist/70 text-xs">{cameraLabel}</p>
                     </div>
 
                     {captureError && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-40">{errorMessage}</div>}
@@ -577,6 +586,15 @@ export function CaptureScreen({
                                 Keep moving!
                             </motion.p>
                         )}
+                        {waitingForPhoto && (
+                            <motion.p
+                                className="font-display text-[clamp(1.6rem,4dvh,2.6rem)] text-white italic [text-shadow:0_2px_18px_rgb(12_28_69/0.85)]"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                            >
+                                Hold that smile…
+                            </motion.p>
+                        )}
                         {breather && (
                             <motion.p
                                 className="font-display text-[clamp(1.6rem,4dvh,2.6rem)] text-white italic [text-shadow:0_2px_18px_rgb(12_28_69/0.85)]"
@@ -602,7 +620,7 @@ export function CaptureScreen({
                     {hintText}
                     {shutter}
                     <p className="frosted text-mist/80 rounded-full px-4 py-1.5 text-xs">
-                        {camera.facing === 'user' ? 'Front camera' : 'Back camera'}
+                        {cameraLabel}
                     </p>
                 </div>
             )}
@@ -629,8 +647,12 @@ export function CaptureScreen({
                                 <GhostButton type="button" onClick={() => void camera.start()}>
                                     Try again
                                 </GhostButton>
-                                <button type="button" onClick={onUseUpload} className="text-gold-light min-h-12 text-sm underline underline-offset-4">
-                                    Use the phone’s camera app instead
+                                <button
+                                    type="button"
+                                    onClick={usingDslr ? () => void camera.startDeviceCamera() : onUseUpload}
+                                    className="text-gold-light min-h-12 text-sm underline underline-offset-4"
+                                >
+                                    {usingDslr ? 'Use this device’s camera instead' : 'Use the phone’s camera app instead'}
                                 </button>
                             </>
                         )}

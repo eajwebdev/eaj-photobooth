@@ -1,3 +1,4 @@
+import { CameraSourceSection } from '@/components/admin/camera-source-section';
 import { LayoutPreview } from '@/components/booth/layout-preview';
 import { GhostButton, GoldButton } from '@/components/chapel/gold-button';
 import { Toggle } from '@/components/chapel/toggle';
@@ -377,6 +378,10 @@ export function SettingsPanel({ onLocked }: { onLocked: () => void }) {
                             )}
                         </Field>
                     </div>
+                </Section>
+
+                <Section title="Camera on this device">
+                    <CameraSourceSection />
                 </Section>
 
                 <Section title="Pose prompts">
